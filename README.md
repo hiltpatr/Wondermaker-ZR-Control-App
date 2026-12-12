@@ -1,0 +1,73 @@
+# ZR Control
+
+A native iOS/Android app (Expo SDK 58 + React Native + Expo Router) for the **WonderMaker ZR Ultra S**
+and any other Klipper printer running **Moonraker/Fluidd**. It talks to the same Moonraker API that Fluidd uses.
+
+> Unofficial, community project. Not affiliated with WonderMaker, SainSmart, Fluidd or Klipper. It has not yet been tested on real hardware, so try it on a printer you can watch.
+
+## Features
+
+| Area | What it does |
+| --- | --- |
+| **Multiple printers** | Add as many printers as you like. The home screen shows live state, progress, temperatures and a light button for each. |
+| **Dashboard** | Print progress, pause/resume/cancel, camera snapshot, bed and chamber temperatures. |
+| **Toolheads** | The ZR Ultra S has four toolheads. Tap one to select it (`T0`–`T3`), long-press to set its nozzle temperature. Record what filament is loaded in each (name, material, colour, empty/loaded). |
+| **Chamber light** | One switch. The app scans the printer for `output_pin` / `led` / light macros and lets you pick one (or enter your own on/off G-code). Reads the real state back when Klipper reports it. |
+| **Start a print** | Browse G-code with thumbnails, time, colours. Choose which toolhead each slicer colour prints on, then start. Upload G-code from your phone. |
+| **Control** | Home, jog X/Y/Z, speed/flow/fan, run macros, live console, firmware restart, emergency stop. |
+| **Configuration** | Edit `printer.cfg`, `moonraker.conf` and other config files, with an automatic backup copy before every save, and *Save & restart*. |
+| **Remote access** | Per-printer remote address with automatic LAN → remote fallback. Designed for Tailscale (see below). |
+
+## Run it
+
+```bash
+npm install --legacy-peer-deps
+npx expo start            # scan the QR code with Expo Go, or press a / i for an emulator
+npm test                  # client tests against a mock Moonraker
+npm run typecheck
+```
+
+Release builds: `npx eas-cli@latest build --platform android` (or `ios`). Change the bundle id/package in `app.json` first
+(`com.example.zrcontrol`). Plain HTTP to printers is allowed on both platforms, because home printers rarely have certificates.
+
+## Adding your printer
+
+1. Add printer → enter the IP you use to open Fluidd, port **80** (Fluidd's nginx also serves the Moonraker API; use 7125 to talk to Moonraker directly).
+2. **Test connection**, then **Add printer**.
+3. Open the printer → **Settings**: pick the chamber light and record your filament.
+
+If Moonraker rejects the app, your network isn't in its `trusted_clients`. Either add it (Config tab → `moonraker.conf`) or paste the
+printer's API key into the app. The in-app "How do I connect when I'm away" page has the exact snippet.
+
+## Remote access with Tailscale
+
+1. Install Tailscale on your phone.
+2. On an always-on machine at home (PC, NAS, Raspberry Pi) run `tailscale up --advertise-routes=192.168.1.0/24` (use your own subnet) and approve the route in the Tailscale admin console. Nothing needs installing on the printer.
+3. In the app, set the printer's **Remote address** (usually the same LAN IP) and leave *Connect via* on **Auto**. The app tries the LAN first (3 s), then the tunnel.
+4. Add `100.64.0.0/10` and your LAN to `trusted_clients` if Moonraker refuses the tunnel connection.
+
+Don't forward ports 80/7125 to the internet.
+
+## How tool selection works (read this)
+
+Klipper tool changers decide which toolhead prints with `T0`, `T1`… commands inside the G-code. Slicer "colour 1" is `T0` in the file.
+
+* **Same as slicer** (default): the file is started as-is.
+* **Different toolhead**: the app downloads the file, rewrites the tool numbers (`Tn` lines, `M104/M109 … Tn`, `SELECT_TOOL`, `INITIAL_TOOL=`, `REFERENCED_TOOLS=`), uploads the copy to `app_remapped/` and starts the copy. Your original is never modified. A single-colour file with no tool commands gets a `Tn` line after its `START_PRINT`.
+
+The rewrite is covered by unit tests, but **how the ZR Ultra S's own start macro picks its first tool is not public**, so do a short test print with a remapped file before relying on it. Delete `app_remapped/` files from Fluidd whenever you like.
+
+## Things I could not verify without the printer
+
+* WonderMaker's exact object names. The chamber light, toolheads and macros are discovered from what the printer reports (`printer.objects.list`) and can be overridden in Settings.
+* Tool numbering: the app uses `toolchanger` / `tool Tn` objects when present and otherwise `extruder`, `extruder1`, …
+* Camera: uses Moonraker's webcam list and refreshes snapshots every 1.5 s.
+
+## Layout
+
+```
+src/api        Moonraker client, websocket connection, discovery, G-code remapper
+src/store      Printer list (AsyncStorage), API keys (SecureStore), filament slots
+src/app        Screens (Expo Router): index, add-printer, remote-access, printer/[id]/{index,control,files,config,settings}
+tests          Mock Moonraker server + tests
+```
