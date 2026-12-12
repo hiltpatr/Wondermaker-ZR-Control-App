@@ -84,6 +84,12 @@ export async function movePrinter(id: string, delta: number) {
   await persist();
 }
 
+/** Save the Dashboard tile order for one printer without disturbing its live connection. */
+export async function setDashboardOrder(id: string, dashboardOrder: string[]) {
+  setState({ printers: state.printers.map((p) => (p.id === id ? { ...p, dashboardOrder } : p)) });
+  await persist();
+}
+
 export async function removePrinter(id: string) {
   connections.get(id)?.stop();
   connections.delete(id);

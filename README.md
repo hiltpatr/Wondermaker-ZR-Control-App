@@ -10,7 +10,7 @@ and any other Klipper printer running **Moonraker/Fluidd**. It talks to the same
 | Area | What it does |
 | --- | --- |
 | **Multiple printers** | Add as many printers as you like and reorder them (Reorder on the home screen). Each card shows live state, progress, temperatures and a light button. |
-| **Dashboard** | Print progress, pause/resume/cancel, live camera (MJPEG stream; snapshot fallback), bed and chamber temperatures. |
+| **Dashboard** | Arrange the tiles per printer (Arrange tiles at the bottom). Print progress, pause/resume/cancel, live camera (MJPEG stream; snapshot fallback), bed and chamber temperatures. |
 | **Toolheads** | The ZR Ultra S has four toolheads. Tap one to select it (`T0`–`T3`), long-press to set its nozzle temperature. Record what filament is loaded in each (name, material, colour, empty/loaded). |
 | **Chamber light** | One switch. The app scans the printer for `output_pin` / `led` / light macros and lets you pick one (or enter your own on/off G-code). Reads the real state back when Klipper reports it. |
 | **Start a print** | Browse G-code with thumbnails, time, colours. Choose which toolhead each slicer colour prints on, then start. Upload G-code from your phone. |

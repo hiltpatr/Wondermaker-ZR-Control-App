@@ -6,7 +6,7 @@ import { MoonrakerClient, MoonrakerError } from '../src/api/moonraker';
 import { discoverLights, guessLight, lightIsOn, listMacros } from '../src/api/discovery';
 import { remapGcode, isIdentity } from '../src/api/gcodeRemap';
 import { jog, partFan, setHeater } from '../src/api/commands';
-import { moveItem } from '../src/lib/order';
+import { moveItem, moveKey, normalizeOrder } from '../src/lib/order';
 import { mjpegHtml } from '../src/components/mjpegHtml';
 import type { PrinterConfig } from '../src/api/types';
 
@@ -168,4 +168,15 @@ test('camera page: escapes the URL, applies flips and rotation', () => {
   assert.ok(plain.includes('transform:none'));
   const rotated = mjpegHtml('http://x/s', true, false, 90);
   assert.ok(rotated.includes('scaleX(-1)') && rotated.includes('rotate(90deg)') && rotated.includes('width:100vh'));
+});
+
+test('dashboard tile order: normalise saved data and move tiles', () => {
+  const defaults = ['print', 'light', 'tools', 'bed', 'camera'];
+  assert.deepEqual(normalizeOrder(undefined, defaults), defaults);
+  assert.deepEqual(normalizeOrder(['camera', 'tools', 'gone', 'camera'], defaults), ['camera', 'tools', 'print', 'light', 'bed'], 'drops unknown/duplicates, appends new tiles');
+  const o = moveKey(defaults, 'camera', -10);
+  assert.deepEqual(o, ['camera', 'print', 'light', 'tools', 'bed']);
+  assert.deepEqual(moveKey(o, 'tools', -2), ['camera', 'tools', 'print', 'light', 'bed']);
+  assert.equal(moveKey(defaults, 'print', -1), defaults);
+  assert.equal(moveKey(defaults, 'nope', 1), defaults);
 });

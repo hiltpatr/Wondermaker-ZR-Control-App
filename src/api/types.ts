@@ -24,6 +24,8 @@ export interface PrinterConfig {
   remote?: Endpoint;
   mode: ConnectionMode;
   light?: LightConfig;
+  /** Order of the Dashboard tiles for this printer (see DASHBOARD_TILES). */
+  dashboardOrder?: string[];
 }
 
 export type PrintState = 'standby' | 'printing' | 'paused' | 'complete' | 'error' | 'cancelled';

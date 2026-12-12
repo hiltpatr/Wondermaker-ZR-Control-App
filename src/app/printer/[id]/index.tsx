@@ -3,10 +3,12 @@ import React, { useEffect, useState } from 'react';
 import { AppState, Pressable, Text, View } from 'react-native';
 import { selectTool, setHeater } from '../../../api/commands';
 import { canStartPrint, chamber, heater, printInfo } from '../../../api/selectors';
+import { moveKey, normalizeOrder } from '../../../lib/order';
 import { CameraView } from '../../../components/CameraView';
 import { TempModal } from '../../../components/TempModal';
 import { fmtDuration, fmtTemp } from '../../../lib/format';
 import { confirm, usePrinter, useRun } from '../../../store/PrinterContext';
+import { setDashboardOrder } from '../../../store/printers';
 import { slotLabel, useSlots } from '../../../store/slots';
 import { useLight } from '../../../store/useLight';
 import { Bar, Btn, Card, Dim, Pill, Row, Screen, ToggleRow, Txt, c } from '../../../ui/kit';
@@ -206,10 +208,51 @@ function BedCard() {
   );
 }
 
+const DASHBOARD_TILES = ['print', 'light', 'tools', 'bed', 'camera'];
+const TILE_LABELS: Record<string, string> = {
+  print: 'Print status',
+  light: 'Chamber light',
+  tools: 'Toolheads & filament',
+  bed: 'Bed & chamber',
+  camera: 'Camera',
+};
+const TILE_VIEWS: Record<string, () => React.JSX.Element | null> = {
+  print: PrintCard,
+  light: LightCard,
+  tools: ToolsCard,
+  bed: BedCard,
+  camera: Webcam,
+};
+
+const CAMERA_FIRST = ['camera', 'tools', 'print', 'light', 'bed'];
+
+function ArrangePanel({ order, onMove, onPreset, onReset, onDone }: { order: string[]; onMove: (key: string, delta: number) => void; onPreset: (order: string[]) => void; onReset: () => void; onDone: () => void }) {
+  return (
+    <Card title="Arrange tiles">
+      <Dim>Use the arrows to move tiles. The order is saved for this printer only.</Dim>
+      {order.map((key, i) => (
+        <Row key={key} style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}>
+          <Txt style={{ flex: 1 }}>{TILE_LABELS[key]}</Txt>
+          <Btn small label="▲" disabled={i === 0} onPress={() => onMove(key, -1)} />
+          <Btn small label="▼" disabled={i === order.length - 1} onPress={() => onMove(key, 1)} />
+        </Row>
+      ))}
+      <Btn label="Preset: camera, then toolheads" small onPress={() => onPreset(CAMERA_FIRST)} />
+      <Row>
+        <Btn label="Reset" kind="ghost" style={{ flex: 1 }} onPress={onReset} />
+        <Btn label="Done" kind="primary" style={{ flex: 1 }} onPress={onDone} />
+      </Row>
+    </Card>
+  );
+}
+
 export default function Dashboard() {
-  const { conn, snap } = usePrinter();
+  const { conn, snap, config } = usePrinter();
   const { run, busy } = useRun();
   const down = snap.phase !== 'connected';
+  const [arranging, setArranging] = useState(false);
+  const order = normalizeOrder(config.dashboardOrder, DASHBOARD_TILES);
+  const ready = snap.klippyState === 'ready';
 
   return (
     <Screen onRefresh={() => conn?.reconnect()} refreshing={snap.phase === 'connecting'}>
@@ -228,13 +271,21 @@ export default function Dashboard() {
           </Row>
         </Card>
       ) : null}
-      {snap.klippyState === 'ready' ? (
+      {arranging ? (
+        <ArrangePanel
+          order={order}
+          onMove={(key, delta) => void setDashboardOrder(config.id, moveKey(order, key, delta))}
+          onPreset={(o) => void setDashboardOrder(config.id, o)}
+          onReset={() => void setDashboardOrder(config.id, DASHBOARD_TILES)}
+          onDone={() => setArranging(false)}
+        />
+      ) : ready ? (
         <>
-          <PrintCard />
-          <LightCard />
-          <ToolsCard />
-          <BedCard />
-          <Webcam />
+          {order.map((key) => {
+            const Tile = TILE_VIEWS[key];
+            return <Tile key={key} />;
+          })}
+          <Btn label="Arrange tiles" kind="ghost" small onPress={() => setArranging(true)} />
         </>
       ) : null}
     </Screen>
