@@ -9,12 +9,12 @@ and any other Klipper printer running **Moonraker/Fluidd**. It talks to the same
 
 | Area | What it does |
 | --- | --- |
-| **Multiple printers** | Add as many printers as you like. The home screen shows live state, progress, temperatures and a light button for each. |
-| **Dashboard** | Print progress, pause/resume/cancel, camera snapshot, bed and chamber temperatures. |
+| **Multiple printers** | Add as many printers as you like and reorder them (Reorder on the home screen). Each card shows live state, progress, temperatures and a light button. |
+| **Dashboard** | Print progress, pause/resume/cancel, live camera (MJPEG stream; snapshot fallback), bed and chamber temperatures. |
 | **Toolheads** | The ZR Ultra S has four toolheads. Tap one to select it (`T0`–`T3`), long-press to set its nozzle temperature. Record what filament is loaded in each (name, material, colour, empty/loaded). |
 | **Chamber light** | One switch. The app scans the printer for `output_pin` / `led` / light macros and lets you pick one (or enter your own on/off G-code). Reads the real state back when Klipper reports it. |
 | **Start a print** | Browse G-code with thumbnails, time, colours. Choose which toolhead each slicer colour prints on, then start. Upload G-code from your phone. |
-| **Control** | Home, jog X/Y/Z, speed/flow/fan, run macros, live console, firmware restart, emergency stop. |
+| **Control** | Chamber light on/off, home, jog X/Y/Z, speed/flow/fan, run macros, live console, firmware restart, emergency stop. |
 | **Configuration** | Edit `printer.cfg`, `moonraker.conf` and other config files, with an automatic backup copy before every save, and *Save & restart*. |
 | **Remote access** | Per-printer remote address with automatic LAN → remote fallback. Designed for Tailscale (see below). |
 
@@ -26,6 +26,19 @@ npx expo start            # scan the QR code with Expo Go, or press a / i for an
 npm test                  # client tests against a mock Moonraker
 npm run typecheck
 ```
+
+### Building the Android app
+
+There is no `android/` folder or Gradle file in the repo on purpose: this is an Expo project, and Expo generates the native project from `app.json` and the config plugins when you build.
+
+```bash
+npm install --legacy-peer-deps
+npm run android            # = expo run:android: generates android/ (prebuild), builds with Gradle, installs on a connected device/emulator
+```
+For a standalone APK: `npx expo prebuild --platform android`, then `cd android && ./gradlew assembleRelease`
+(`gradlew.bat` on Windows). The APK is in `android/app/build/outputs/apk/release/`.
+You need JDK 17 and the Android SDK (Android Studio installs both). Or skip local tooling: `npx eas-cli@latest build --platform android --profile preview` with `{"build":{"preview":{"distribution":"internal","android":{"buildType":"apk"}}}}` in `eas.json`.
+After adding a native library (e.g. `react-native-webview`), re-run `npx expo prebuild --platform android --clean` or `npm run android`.
 
 Release builds: `npx eas-cli@latest build --platform android` (or `ios`). Change the bundle id/package in `app.json` first
 (`com.example.zrcontrol`). Plain HTTP to printers is allowed on both platforms, because home printers rarely have certificates.
@@ -61,7 +74,7 @@ The rewrite is covered by unit tests, but **how the ZR Ultra S's own start macro
 
 * WonderMaker's exact object names. The chamber light, toolheads and macros are discovered from what the printer reports (`printer.objects.list`) and can be overridden in Settings.
 * Tool numbering: the app uses `toolchanger` / `tool Tn` objects when present and otherwise `extruder`, `extruder1`, …
-* Camera: uses Moonraker's webcam list and refreshes snapshots every 1.5 s.
+* Camera: uses Moonraker's webcam list. Live view needs an MJPEG stream (default in Fluidd); WebRTC/HLS webcams open as a page and may behave differently. Switch to Snapshots if the live view stays black.
 
 ## Layout
 

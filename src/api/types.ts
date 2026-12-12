@@ -69,6 +69,7 @@ export interface GcodeMetadata {
 export interface Webcam {
   name: string;
   enabled: boolean;
+  service?: string;
   snapshot_url: string;
   stream_url: string;
   flip_horizontal?: boolean;

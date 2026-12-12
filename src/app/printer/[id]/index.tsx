@@ -1,41 +1,46 @@
-import { router } from 'expo-router';
-import * as Haptics from 'expo-haptics';
+import { router, useIsFocused } from 'expo-router';
 import React, { useEffect, useState } from 'react';
-import { Image, Pressable, Text, View } from 'react-native';
+import { AppState, Pressable, Text, View } from 'react-native';
 import { selectTool, setHeater } from '../../../api/commands';
-import { lightIsOn } from '../../../api/discovery';
 import { canStartPrint, chamber, heater, printInfo } from '../../../api/selectors';
+import { CameraView } from '../../../components/CameraView';
 import { TempModal } from '../../../components/TempModal';
 import { fmtDuration, fmtTemp } from '../../../lib/format';
 import { confirm, usePrinter, useRun } from '../../../store/PrinterContext';
 import { slotLabel, useSlots } from '../../../store/slots';
+import { useLight } from '../../../store/useLight';
 import { Bar, Btn, Card, Dim, Pill, Row, Screen, ToggleRow, Txt, c } from '../../../ui/kit';
+
+function useAppActive() {
+  const [active, setActive] = useState(AppState.currentState === 'active');
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (st) => setActive(st === 'active'));
+    return () => sub.remove();
+  }, []);
+  return active;
+}
 
 function Webcam() {
   const { conn, snap } = usePrinter();
+  const focused = useIsFocused();
+  const appActive = useAppActive();
   const cam = snap.webcams[0];
-  const [tick, setTick] = useState(0);
-  useEffect(() => {
-    if (!cam) return;
-    const t = setInterval(() => setTick((n) => n + 1), 1500);
-    return () => clearInterval(t);
-  }, [cam]);
-  if (!cam || !conn?.client) return null;
-  const base = conn.client.resolveUrl(cam.snapshot_url);
-  const uri = `${base}${base.includes('?') ? '&' : '?'}t=${tick}`;
+  const client = conn?.client;
+  if (!cam || !client) return null;
   return (
     <Card title={`Camera · ${cam.name}`}>
-      <Image
-        source={{ uri }}
-        style={{
-          width: '100%',
-          aspectRatio: 16 / 9,
-          borderRadius: 8,
-          backgroundColor: '#000',
-          transform: [{ scaleX: cam.flip_horizontal ? -1 : 1 }, { scaleY: cam.flip_vertical ? -1 : 1 }, { rotate: `${cam.rotation ?? 0}deg` }],
-        }}
-        resizeMode="contain"
-      />
+      {focused && appActive ? (
+        <CameraView
+          streamUrl={client.resolveUrl(cam.stream_url)}
+          snapshotUrl={client.resolveUrl(cam.snapshot_url)}
+          service={cam.service}
+          flipH={cam.flip_horizontal}
+          flipV={cam.flip_vertical}
+          rotation={cam.rotation}
+        />
+      ) : (
+        <Dim>Camera paused while you're away from this screen.</Dim>
+      )}
     </Card>
   );
 }
@@ -82,12 +87,7 @@ function PrintCard() {
 }
 
 function LightCard() {
-  const { conn, snap, config } = usePrinter();
-  const { run, busy } = useRun();
-  const light = config.light;
-  const known = lightIsOn(light, snap.status);
-  const [optimistic, setOptimistic] = useState(false);
-  const on = known ?? optimistic;
+  const { light, on, stateKnown, busy, ready, set } = useLight();
   if (!light) {
     return (
       <Card title="Chamber light">
@@ -97,18 +97,7 @@ function LightCard() {
   }
   return (
     <Card title="Chamber light">
-      <ToggleRow
-        label={light.label}
-        sub={known === undefined ? 'State is not reported by this control' : undefined}
-        value={on}
-        disabled={snap.klippyState !== 'ready' || busy === 'Light'}
-        onValueChange={async (v) => {
-          Haptics.selectionAsync().catch(() => {});
-          setOptimistic(v);
-          const ok = await run('Light', () => conn!.gcode(v ? light.onGcode : light.offGcode));
-          if (!ok) setOptimistic(!v);
-        }}
-      />
+      <ToggleRow label={light.label} sub={stateKnown ? undefined : 'State is not reported by this control'} value={on} disabled={!ready || busy} onValueChange={set} />
     </Card>
   );
 }

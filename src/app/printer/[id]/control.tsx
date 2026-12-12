@@ -3,9 +3,38 @@ import { ScrollView, Text, View } from 'react-native';
 import { flowFactor, home, jog, partFan, speedFactor, type Axis } from '../../../api/commands';
 import { listMacros } from '../../../api/discovery';
 import { confirm, usePrinter, useRun } from '../../../store/PrinterContext';
+import { useLight } from '../../../store/useLight';
 import { Btn, Card, Chip, Dim, Field, Row, Screen, Txt, c } from '../../../ui/kit';
 
 const STEPS = [0.1, 1, 10, 50];
+
+function LightControl() {
+  const { light, on, busy, ready, stateKnown, toggle, set } = useLight();
+  if (!light) {
+    return (
+      <Card title="Chamber light">
+        <Dim>No light configured yet. Open Settings → Chamber light to set one up.</Dim>
+      </Card>
+    );
+  }
+  return (
+    <Card title="Chamber light" right={<Dim>{stateKnown ? (on ? 'On' : 'Off') : 'State unknown'}</Dim>}>
+      <Btn
+        label={on ? `${light.label}: ON  (tap to turn off)` : `${light.label}: OFF  (tap to turn on)`}
+        kind={on ? 'primary' : 'default'}
+        busy={busy}
+        disabled={!ready}
+        onPress={toggle}
+      />
+      {!stateKnown ? (
+        <Row>
+          <Btn label="Turn on" small style={{ flex: 1 }} disabled={!ready || busy} onPress={() => set(true)} />
+          <Btn label="Turn off" small style={{ flex: 1 }} disabled={!ready || busy} onPress={() => set(false)} />
+        </Row>
+      ) : null}
+    </Card>
+  );
+}
 
 function Motion() {
   const { conn, snap } = usePrinter();
@@ -157,6 +186,7 @@ export default function Control() {
   }
   return (
     <Screen>
+      <LightControl />
       <Motion />
       <Tuning />
       <Macros />

@@ -1,15 +1,15 @@
-import { Link, router } from 'expo-router';
-import React, { useEffect } from 'react';
+import { Link, router, Stack } from 'expo-router';
+import React, { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { lightIsOn } from '../api/discovery';
 import { printInfo } from '../api/selectors';
 import type { PrinterConfig } from '../api/types';
 import { fmtDuration, fmtTemp, stateLabel } from '../lib/format';
 import { useRun } from '../store/PrinterContext';
-import { startConnection, useConnection, usePrinters } from '../store/printers';
+import { movePrinter, startConnection, useConnection, usePrinters } from '../store/printers';
 import { Bar, Btn, Card, Dim, Pill, Row, Screen, Txt, c } from '../ui/kit';
 
-function PrinterCard({ config }: { config: PrinterConfig }) {
+function PrinterCard({ config, editing, isFirst, isLast }: { config: PrinterConfig; editing?: boolean; isFirst?: boolean; isLast?: boolean }) {
   const { conn, snap } = useConnection(config.id);
   const { run, busy } = useRun();
   const info = printInfo(snap);
@@ -25,10 +25,19 @@ function PrinterCard({ config }: { config: PrinterConfig }) {
   const label = snap.phase === 'connecting' ? 'Connecting…' : !online ? 'Offline' : !ready ? stateLabel(snap.klippyState) : stateLabel(info.state);
 
   return (
-    <Pressable onPress={() => router.push(`/printer/${config.id}`)}>
+    <Pressable onPress={() => !editing && router.push(`/printer/${config.id}`)}>
       <Card
         title={config.name}
-        right={<Pill label={label} tone={tone} />}
+        right={
+          editing ? (
+            <Row>
+              <Btn small label="▲" disabled={isFirst} onPress={() => void movePrinter(config.id, -1)} />
+              <Btn small label="▼" disabled={isLast} onPress={() => void movePrinter(config.id, 1)} />
+            </Row>
+          ) : (
+            <Pill label={label} tone={tone} />
+          )
+        }
       >
         {ready && info.state === 'printing' || ready && info.state === 'paused' ? (
           <>
@@ -48,7 +57,7 @@ function PrinterCard({ config }: { config: PrinterConfig }) {
         ) : (
           <Dim>{snap.klippyMessage ?? 'Klipper is not ready.'}</Dim>
         )}
-        {ready && light ? (
+        {ready && light && !editing ? (
           <Btn
             small
             busy={busy === 'Light'}
@@ -63,6 +72,7 @@ function PrinterCard({ config }: { config: PrinterConfig }) {
 
 export default function Home() {
   const { loaded, printers } = usePrinters();
+  const [editing, setEditing] = useState(false);
 
   useEffect(() => {
     printers.forEach((p) => void startConnection(p.id));
@@ -70,6 +80,16 @@ export default function Home() {
 
   return (
     <Screen>
+      <Stack.Screen
+        options={{
+          headerRight: () =>
+            printers.length > 1 ? (
+              <Pressable onPress={() => setEditing((e) => !e)} hitSlop={10}>
+                <Text style={{ color: c.accent, fontSize: 16, fontWeight: '600' }}>{editing ? 'Done' : 'Reorder'}</Text>
+              </Pressable>
+            ) : null,
+        }}
+      />
       {!loaded ? null : printers.length === 0 ? (
         <Card title="Welcome">
           <Txt>Add your first printer to get started. You'll need its IP address (the same one you use to open Fluidd).</Txt>
@@ -77,10 +97,11 @@ export default function Home() {
         </Card>
       ) : (
         <>
-          {printers.map((p) => (
-            <PrinterCard key={p.id} config={p} />
+          {editing ? <Dim>Use the arrows to change the order. Tap Done when finished.</Dim> : null}
+          {printers.map((p, i) => (
+            <PrinterCard key={p.id} config={p} editing={editing} isFirst={i === 0} isLast={i === printers.length - 1} />
           ))}
-          <Btn label="+ Add another printer" onPress={() => router.push('/add-printer')} />
+          {!editing ? <Btn label="+ Add another printer" onPress={() => router.push('/add-printer')} /> : null}
         </>
       )}
       <View style={{ alignItems: 'center', marginTop: 8 }}>

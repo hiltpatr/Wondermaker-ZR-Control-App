@@ -4,6 +4,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 import { PrinterConnection } from '../api/connection';
 import type { ConnectionSnapshot, PrinterConfig } from '../api/types';
+import { moveItem } from '../lib/order';
 
 const KEY = 'printers.v1';
 const keyName = (id: string) => `apikey.${id}`;
@@ -73,6 +74,14 @@ export async function savePrinter(cfg: PrinterConfig, apiKey: string | undefined
   await persist();
   await saveApiKey(cfg.id, apiKey);
   connections.get(cfg.id)?.updateConfig(cfg, apiKey);
+}
+
+/** Move a printer up (-1) or down (+1) in the home screen list; the order is saved. */
+export async function movePrinter(id: string, delta: number) {
+  const printers = moveItem(state.printers, id, delta);
+  if (printers === state.printers) return;
+  setState({ printers });
+  await persist();
 }
 
 export async function removePrinter(id: string) {

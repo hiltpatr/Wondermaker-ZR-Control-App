@@ -6,6 +6,8 @@ import { MoonrakerClient, MoonrakerError } from '../src/api/moonraker';
 import { discoverLights, guessLight, lightIsOn, listMacros } from '../src/api/discovery';
 import { remapGcode, isIdentity } from '../src/api/gcodeRemap';
 import { jog, partFan, setHeater } from '../src/api/commands';
+import { moveItem } from '../src/lib/order';
+import { mjpegHtml } from '../src/components/mjpegHtml';
 import type { PrinterConfig } from '../src/api/types';
 
 const cfg = (port: number, extra: Partial<PrinterConfig> = {}): PrinterConfig => ({
@@ -148,4 +150,22 @@ test('command builders', () => {
   assert.equal(partFan(0), 'M107');
   assert.equal(jog('X', -10, 6000, {}), 'G91\nG1 X-10 F6000\nG90');
   assert.equal(jog('Z', 1, 600, { gcode_move: { absolute_coordinates: false } }), 'G91\nG1 Z1 F600\nG91');
+});
+
+test('moveItem reorders, clamps at the ends and ignores unknown ids', () => {
+  const list = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+  assert.deepEqual(moveItem(list, 'b', -1).map((x) => x.id), ['b', 'a', 'c']);
+  assert.deepEqual(moveItem(list, 'b', 1).map((x) => x.id), ['a', 'c', 'b']);
+  assert.equal(moveItem(list, 'a', -1), list, 'already first: same array back');
+  assert.equal(moveItem(list, 'c', 1), list);
+  assert.equal(moveItem(list, 'zzz', 1), list);
+  assert.deepEqual(list.map((x) => x.id), ['a', 'b', 'c'], 'input is never mutated');
+});
+
+test('camera page: escapes the URL, applies flips and rotation', () => {
+  const plain = mjpegHtml('http://10.0.0.5/webcam/?action=stream&x="1"');
+  assert.ok(plain.includes('src="http://10.0.0.5/webcam/?action=stream&amp;x=&quot;1&quot;"'));
+  assert.ok(plain.includes('transform:none'));
+  const rotated = mjpegHtml('http://x/s', true, false, 90);
+  assert.ok(rotated.includes('scaleX(-1)') && rotated.includes('rotate(90deg)') && rotated.includes('width:100vh'));
 });
