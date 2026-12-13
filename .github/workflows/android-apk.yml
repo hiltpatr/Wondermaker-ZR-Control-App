@@ -1,0 +1,86 @@
+name: Build Android APK
+
+# Builds an installable APK in GitHub's cloud and attaches it to a GitHub Release,
+# so you can download it straight onto your phone.
+#
+#   Run it by hand:  GitHub > Actions > "Build Android APK" > Run workflow
+#   Or tag a version: git tag v1.0.0 && git push origin v1.0.0
+on:
+  workflow_dispatch:
+    inputs:
+      all_abis:
+        description: 'Build for every CPU type (bigger APK, also runs on emulators and 32-bit phones)'
+        type: boolean
+        default: false
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps
+
+      - name: Typecheck and test
+        run: |
+          npm run typecheck
+          npm test
+
+      - name: Generate the native Android project
+        run: npx expo prebuild --platform android --no-install
+        env:
+          CI: '1'
+          EXPO_NO_TELEMETRY: '1'
+
+      - name: Build release APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          if [ "${{ inputs.all_abis }}" = "true" ]; then ABIS="armeabi-v7a,arm64-v8a,x86,x86_64"; else ABIS="arm64-v8a"; fi
+          ./gradlew assembleRelease -PreactNativeArchitectures="$ABIS" --no-daemon
+
+      - name: Name the APK
+        id: apk
+        run: |
+          NAME="zr-control-build${{ github.run_number }}.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "$NAME"
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          ls -lh "$NAME"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.apk.outputs.name }}
+          path: ${{ steps.apk.outputs.name }}
+
+      - name: Publish to a GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('apk-build-{0}', github.run_number) }}
+          name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('Test build {0}', github.run_number) }}
+          prerelease: ${{ !startsWith(github.ref, 'refs/tags/') }}
+          generate_release_notes: false
+          body: |
+            Android APK for testing. On your phone: download the .apk below, open it, and allow "Install unknown apps" for your browser if asked.
+            Debug-signed build for personal testing; not for the Play Store.
+          files: ${{ steps.apk.outputs.name }}

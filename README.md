@@ -5,6 +5,26 @@ and any other Klipper printer running **Moonraker/Fluidd**. It talks to the same
 
 > Unofficial, community project. Not affiliated with WonderMaker, SainSmart, Fluidd or Klipper. It has not yet been tested on real hardware, so try it on a printer you can watch.
 
+## Test on your Android phone
+
+**Option 1: Expo Go (about 2 minutes, nothing to build).**
+1. Install **Expo Go** from the Play Store on your phone.
+2. On your computer: `npm install --legacy-peer-deps`, then `npx expo start`.
+3. Scan the QR code with Expo Go. Phone and computer must be on the same Wi-Fi (if that fails, run `npx expo start --tunnel`).
+4. Edits you save appear on the phone instantly. Everything the app uses is built into Expo Go.
+
+**Option 2: Install a real APK built by GitHub (no Android Studio, works on Windows, Mac or Linux).**
+1. On GitHub open the repo's **Actions** tab, choose **Build Android APK**, and click **Run workflow**. It takes roughly 10 to 20 minutes.
+2. When it finishes, open the repo's **Releases** page on your phone, download the newest `zr-control-build….apk` and open it.
+3. Android will ask to allow **Install unknown apps** for your browser. Allow it for this install.
+
+The APK is for arm64 phones (almost every phone since 2017). Tick *all_abis* when running the workflow if you need an emulator or an old 32-bit phone build.
+Pushing a tag such as `git tag v1.0.0 && git push origin v1.0.0` builds and publishes a release the same way.
+
+**Option 3: Cloud build with Expo's EAS.** `npx eas-cli@latest build --platform android --profile preview` (needs a free Expo account) gives you a download link and QR code.
+
+Once installed, add your printer: its LAN IP, port 80. Your phone must be on the same network as the printer, or use the Tailscale steps below.
+
 ## Features
 
 | Area | What it does |
