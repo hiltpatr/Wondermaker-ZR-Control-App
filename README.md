@@ -98,6 +98,10 @@ The rewrite is covered by unit tests, but **how the ZR Ultra S's own start macro
 * Tool numbering: the app uses `toolchanger` / `tool Tn` objects when present and otherwise `extruder`, `extruder1`, …
 * Camera: uses Moonraker's webcam list. Live view needs an MJPEG stream (default in Fluidd); WebRTC/HLS webcams open as a page and may behave differently. Switch to Snapshots if the live view stays black.
 
+## App icon
+
+The icon is an original, generic printer illustration (four toolheads, "ZR" on the front panel), not the manufacturer's artwork. Edit and regenerate it with `python3 scripts/generate-icons.py` (needs Pillow); it rewrites the files in `assets/`.
+
 ## Layout
 
 ```
