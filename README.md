@@ -30,7 +30,7 @@ Once installed, add your printer: its LAN IP, port 80. Your phone must be on the
 | Area | What it does |
 | --- | --- |
 | **Multiple printers** | Add as many printers as you like and reorder them (Reorder on the home screen). Each card shows live state, progress, temperatures and a light button. |
-| **Dashboard** | Arrange the tiles per printer (Arrange tiles at the bottom). Print progress, pause/resume/cancel, live camera (MJPEG stream; snapshot fallback), bed and chamber temperatures. |
+| **Dashboard** | Arrange the tiles per printer (Arrange tiles at the bottom). Print progress, pause/resume/cancel, live camera (MJPEG stream; snapshot fallback) that opens full screen with pinch-to-zoom, drag and double-tap, bed and chamber temperatures. |
 | **Toolheads** | The ZR Ultra S has four toolheads. Tap one to select it (`T0`–`T3`), long-press to set its nozzle temperature. Record what filament is loaded in each (name, material, colour, empty/loaded). |
 | **Chamber light** | One switch. The app scans the printer for `output_pin` / `led` / light macros and lets you pick one (or enter your own on/off G-code). Reads the real state back when Klipper reports it. |
 | **Start a print** | Browse G-code with thumbnails, time, colours. Choose which toolhead each slicer colour prints on, then start. Upload G-code from your phone. |
@@ -59,6 +59,8 @@ For a standalone APK: `npx expo prebuild --platform android`, then `cd android &
 (`gradlew.bat` on Windows). The APK is in `android/app/build/outputs/apk/release/`.
 You need JDK 17 and the Android SDK (Android Studio installs both). Or skip local tooling: `npx eas-cli@latest build --platform android --profile preview` with `{"build":{"preview":{"distribution":"internal","android":{"buildType":"apk"}}}}` in `eas.json`.
 After adding a native library (e.g. `react-native-webview`), re-run `npx expo prebuild --platform android --clean` or `npm run android`.
+
+Rotating the phone is allowed (the camera's full-screen view works best in landscape). If you already have a generated `android/` folder, run `npx expo prebuild --platform android --clean` once so the new orientation setting is applied.
 
 Release builds: `npx eas-cli@latest build --platform android` (or `ios`). Change the bundle id/package in `app.json` first
 (`com.example.zrcontrol`). Plain HTTP to printers is allowed on both platforms, because home printers rarely have certificates.

@@ -7,6 +7,7 @@ import { discoverLights, guessLight, lightIsOn, listMacros } from '../src/api/di
 import { remapGcode, isIdentity } from '../src/api/gcodeRemap';
 import { jog, partFan, setHeater } from '../src/api/commands';
 import { moveItem, moveKey, normalizeOrder } from '../src/lib/order';
+import { clampState, doubleTapStep, IDENTITY, MAX_ZOOM, panStep, pinchStep, project } from '../src/lib/zoomMath';
 import { mjpegHtml } from '../src/components/mjpegHtml';
 import type { PrinterConfig } from '../src/api/types';
 
@@ -179,4 +180,45 @@ test('dashboard tile order: normalise saved data and move tiles', () => {
   assert.deepEqual(moveKey(o, 'tools', -2), ['camera', 'tools', 'print', 'light', 'bed']);
   assert.equal(moveKey(defaults, 'print', -1), defaults);
   assert.equal(moveKey(defaults, 'nope', 1), defaults);
+});
+
+test('zoom: pinch keeps the content under the fingers in place, clamps, and never shows empty edges', () => {
+  const w = 400, h = 300;
+  const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-6, `${a} != ${b}`);
+
+  // Spread fingers 100 -> 200 px around (300,100): scale doubles and that content point stays put.
+  const m = { x: 300, y: 100 };
+  const z1 = pinchStep(IDENTITY, m, m, 100, 200, w, h);
+  near(z1.scale, 2);
+  const under = project(z1, m, w, h); // content that was at m must still be drawn at m
+  near(under.x, 300); near(under.y, 100);
+
+  // Fingers drift while pinching: the point that was under the old midpoint follows the new one.
+  const m2 = { x: 250, y: 140 };
+  const z2 = pinchStep(z1, m, m2, 200, 260, w, h);
+  const contentAtOld = { x: (m.x - w / 2 - z1.tx) / z1.scale + w / 2, y: (m.y - h / 2 - z1.ty) / z1.scale + h / 2 };
+  const drawn = project(z2, contentAtOld, w, h);
+  near(drawn.x, m2.x); near(drawn.y, m2.y);
+
+  // Limits: can't zoom past MAX_ZOOM or below 1x; translation never exposes the edges.
+  assert.equal(pinchStep(IDENTITY, m, m, 10, 10000, w, h).scale, MAX_ZOOM);
+  assert.deepEqual(pinchStep(z1, m, m, 200, 10, w, h), IDENTITY);
+  const edge = clampState({ scale: 2, tx: 9999, ty: -9999 }, w, h);
+  assert.deepEqual([edge.tx, edge.ty], [200, -150]);
+  assert.equal(pinchStep(IDENTITY, m, m, 0, 50, w, h), IDENTITY, 'ignores a zero-distance start');
+});
+
+test('zoom: one-finger pan only when zoomed; double-tap zooms around the tap and toggles back', () => {
+  const w = 400, h = 300;
+  assert.equal(panStep(IDENTITY, 50, 50, w, h), IDENTITY);
+  const z = { scale: 2, tx: 0, ty: 0 };
+  assert.deepEqual(panStep(z, 30, -20, w, h), { scale: 2, tx: 30, ty: -20 });
+  assert.equal(panStep(z, 1000, 0, w, h).tx, 200, 'pan is clamped to the picture edge');
+
+  const tap = { x: 350, y: 80 };
+  const zoomed = doubleTapStep(IDENTITY, tap, w, h);
+  assert.equal(zoomed.scale, 2.5);
+  const p = project(zoomed, tap, w, h);
+  assert.ok(Math.abs(p.x - tap.x) < 1e-6 && Math.abs(p.y - tap.y) < 1e-6, 'tapped point stays under the finger');
+  assert.deepEqual(doubleTapStep(zoomed, tap, w, h), IDENTITY);
 });
