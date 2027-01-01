@@ -1,3 +1,4 @@
+export { ErrorBoundary } from 'expo-router';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect } from 'react';

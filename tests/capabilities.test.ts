@@ -173,3 +173,18 @@ test('autoMatch pairs file colours with the closest loaded filament of the same 
   assert.equal(map[2], 2); // blue PETG -> only PETG head, even though a blue PLA exists
   assert.ok(sameFamily('PLA Silk', 'PLA') && !sameFamily('PETG', 'PLA'));
 });
+
+test('fileTools never throws on oddly typed Moonraker metadata', () => {
+  const odd: any[] = [
+    { filament_colors: '#ff0000;#00ff00' },
+    { filament_colors: [null, '#fff'] },
+    { filament_type: ['PLA', 'PETG'] },
+    { filament_type: 5 },
+    { referenced_tools: '0,1' },
+    { referenced_tools: [0, null, 'x'] },
+    { extruder_colors: 'x' },
+  ];
+  for (const m of odd) assert.ok(fileTools(m, undefined).length >= 1);
+  assert.deepEqual(fileTools({ referenced_tools: '0,2' } as any, null).map((t) => t.index), [0, 2]);
+  assert.deepEqual(fileTools({ filament_type: ['PLA', 'PETG'], referenced_tools: [0, 1] } as any, null).map((t) => t.type), ['PLA', 'PETG']);
+});

@@ -6,6 +6,7 @@ import { basename } from '../../../api/moonraker';
 import { nativeMapKeys } from '../../../api/nativeToolMap';
 import { canStartPrint, printInfo } from '../../../api/selectors';
 import type { FileEntry, GcodeMetadata, SlotConfig } from '../../../api/types';
+import { SafeBoundary } from '../../../components/SafeBoundary';
 import { Sheet } from '../../../components/TempModal';
 import { errorMessage, fmtBytes, fmtDate, fmtDuration } from '../../../lib/format';
 import { autoMatch, fileTools, parseGcodeTail, type FileTool, type TailInfo, sameFamily } from '../../../lib/gcodeInfo';
@@ -86,7 +87,7 @@ function FileRow({ file, onPress }: { file: FileEntry; onPress: () => void }) {
   );
 }
 
-function StartSheet({ file, onClose }: { file: string | null; onClose: () => void }) {
+function StartSheetBody({ file, onClose }: { file: string | null; onClose: () => void }) {
   const { conn, snap, config } = usePrinter();
   const cap = useCapabilities();
   const { slots } = useSlots(conn, config.id, snap.tools.length);
@@ -207,6 +208,15 @@ function StartSheet({ file, onClose }: { file: string | null; onClose: () => voi
       </Row>
       {step ? <ActivityIndicator color={c.accent} /> : null}
     </Sheet>
+  );
+}
+
+function StartSheet(props: { file: string | null; onClose: () => void }) {
+  // Keyed by file so an error for one file doesn't stick to the next.
+  return (
+    <SafeBoundary key={props.file ?? ''} what="The print sheet">
+      <StartSheetBody {...props} />
+    </SafeBoundary>
   );
 }
 

@@ -37,21 +37,40 @@ export interface FileTool {
   type?: string;
 }
 
-/** The colours/tools a print actually uses. Falls back to Moonraker's metadata, then to a single tool. */
+/** Moonraker/slicer metadata is loosely typed: accept arrays, "a;b" strings, numbers or nothing. */
+function asList(v: unknown): string[] {
+  if (Array.isArray(v)) return v.map((x) => (x == null ? '' : String(x).trim()));
+  if (typeof v === 'string') return v.split(/[;,]/).map((x) => x.trim().replace(/^"+|"+$/g, ''));
+  return [];
+}
+function asTools(v: unknown): number[] {
+  return asList(v)
+    .map((x) => parseInt(x, 10))
+    .filter((n) => Number.isInteger(n) && n >= 0 && n < 64);
+}
+const asColor = (c: string) => (HEX.test(c) ? c.toLowerCase() : undefined);
+
+/** The colours/tools a print actually uses. Falls back to Moonraker's metadata, then to a single tool. Never throws. */
 export function fileTools(meta: GcodeMetadata | null | undefined, tail: TailInfo | null | undefined): FileTool[] {
-  const colors = tail?.colors.length ? tail.colors : (meta?.filament_colors ?? meta?.extruder_colors ?? []).map((c) => (HEX.test(c) ? c.toLowerCase() : undefined));
-  const types = tail?.types.length ? tail.types : (meta?.filament_type ?? '').split(/[;,]/).map((t) => t.trim()).filter(Boolean);
-  let used: number[] = [];
-  if (tail?.usage.length && tail.usage.some((u) => u > 0)) {
-    used = tail.usage.map((u, i) => (u > 0 ? i : -1)).filter((i) => i >= 0);
-  } else if (meta?.referenced_tools?.length) {
-    used = [...meta.referenced_tools].sort((a, b) => a - b);
-  } else if (colors.length > 1) {
-    used = colors.map((_, i) => i);
-  } else {
-    used = [0];
+  try {
+    const m: any = meta ?? {};
+    const metaColors = asList(m.filament_colors).length ? asList(m.filament_colors) : asList(m.extruder_colors);
+    const colors = tail?.colors?.length ? tail.colors : metaColors.map(asColor);
+    const types = tail?.types?.length ? tail.types : asList(m.filament_type).filter(Boolean);
+    let used: number[] = [];
+    if (tail?.usage?.length && tail.usage.some((u) => u > 0)) {
+      used = tail.usage.map((u, i) => (u > 0 ? i : -1)).filter((i) => i >= 0);
+    } else if (asTools(m.referenced_tools).length) {
+      used = [...new Set(asTools(m.referenced_tools))].sort((a, b) => a - b);
+    } else if (colors.length > 1) {
+      used = colors.map((_, i) => i);
+    } else {
+      used = [0];
+    }
+    return used.map((index) => ({ index, color: colors[index], type: types[index] || (types.length === 1 ? types[0] : undefined) }));
+  } catch {
+    return [{ index: 0 }];
   }
-  return used.map((index) => ({ index, color: colors[index], type: types[index] ?? (types.length === 1 ? types[0] : undefined) }));
 }
 
 function rgb(hex: string): [number, number, number] {

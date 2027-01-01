@@ -35,7 +35,8 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "test": "tsx --test tests/client.test.ts tests/capabilities.test.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build:apk": "node scripts/build-apk.mjs"
   },
   "private": true
 }
