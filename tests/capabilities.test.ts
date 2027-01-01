@@ -137,3 +137,39 @@ test('importScreenSlots reads tmt1.ini from the config root and summarises it', 
   assert.match(r.summary, /T1 Orange PLA Silk/);
   await assert.rejects(importScreenSlots({ readFile: async () => '[printer]\nmodel=2\n' }, defaultSlots(4)), /no filament section/);
 });
+
+import { autoMatch, fileTools, parseGcodeTail, sameFamily } from '../src/lib/gcodeInfo';
+
+const ORCA_TAIL = `; filament used [mm] = 1200.5, 0.00, 880.2, 0.00
+; filament used [g] = 3.58, 0.00, 2.62, 0.00
+; CONFIG_BLOCK_START
+; filament_colour = #FF0000;#00FF00;#0000FF;#FFFFFF
+; filament_type = PLA;PLA;PETG;PLA
+; CONFIG_BLOCK_END
+`;
+
+test('G-code tail: colours, types and which tools are really used', () => {
+  const tail = parseGcodeTail(ORCA_TAIL);
+  assert.deepEqual(tail.colors, ['#ff0000', '#00ff00', '#0000ff', '#ffffff']);
+  assert.deepEqual(tail.types, ['PLA', 'PLA', 'PETG', 'PLA']);
+  const tools = fileTools(null, tail);
+  assert.deepEqual(tools.map((t) => t.index), [0, 2]); // tools 1 and 3 are defined but unused
+  assert.equal(tools[1].color, '#0000ff');
+  assert.equal(tools[1].type, 'PETG');
+});
+
+test('fileTools falls back to Moonraker metadata, then to one tool', () => {
+  assert.deepEqual(fileTools({ referenced_tools: [0, 1], filament_colors: ['#112233', '#445566'] }, null).map((t) => t.color), ['#112233', '#445566']);
+  assert.deepEqual(fileTools({ filament_colors: ['#112233', '#445566'] }, null).map((t) => t.index), [0, 1]);
+  assert.deepEqual(fileTools(null, null).map((t) => t.index), [0]);
+  assert.deepEqual(fileTools(null, parseGcodeTail('; filament_colour = #ff0000\n')).map((t) => t.index), [0]);
+});
+
+test('autoMatch pairs file colours with the closest loaded filament of the same family', () => {
+  const slots = defaultSlots(4).map((s, i) => ({ ...s, color: ['#0000ff', '#ff0000', '#00ff00', '#ffffff'][i], material: i === 2 ? 'PETG' : 'PLA Silk' }));
+  const tools = fileTools(null, parseGcodeTail(ORCA_TAIL)); // red PLA and blue PETG
+  const map = autoMatch(tools, slots, [0, 1, 2, 3]);
+  assert.equal(map[0], 1); // red PLA -> the red PLA head (T1)
+  assert.equal(map[2], 2); // blue PETG -> only PETG head, even though a blue PLA exists
+  assert.ok(sameFamily('PLA Silk', 'PLA') && !sameFamily('PETG', 'PLA'));
+});

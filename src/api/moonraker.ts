@@ -43,6 +43,7 @@ export interface RequestOptions {
   form?: FormData;
   timeoutMs?: number;
   as?: 'json' | 'text';
+  headers?: Record<string, string>;
 }
 
 /** Thin typed wrapper over Moonraker's HTTP API (the same API Fluidd uses). */
@@ -66,6 +67,7 @@ export class MoonrakerClient {
     const url = `${this.baseUrl}${path}${qs ? `?${qs}` : ''}`;
     const headers: Record<string, string> = {};
     if (this.apiKey) headers['X-Api-Key'] = this.apiKey;
+    if (opts.headers) Object.assign(headers, opts.headers);
     let body: any;
     if (opts.json !== undefined) {
       headers['Content-Type'] = 'application/json';
@@ -166,6 +168,15 @@ export class MoonrakerClient {
       as: 'text',
       timeoutMs,
     });
+  }
+  /** The last `bytes` of a file (slicers put their settings comments at the end). Falls back to slicing if the server sends it all. */
+  async readFileTail(root: string, path: string, bytes = 262144, timeoutMs = 60000): Promise<string> {
+    const text = await this.request<string>('GET', `/server/files/${root}/${encodePath(path)}`, {
+      as: 'text',
+      timeoutMs,
+      headers: { Range: `bytes=-${bytes}` },
+    });
+    return text.length > bytes * 2 ? text.slice(-bytes) : text;
   }
   thumbnailUrl(gcodePath: string, relative: string): string {
     const dir = dirname(gcodePath);

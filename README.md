@@ -80,6 +80,10 @@ Pick a model when adding a printer (optional) for sensible defaults before it fi
 
 The printer keeps its own table of which toolhead each slicer tool uses (`box_modify_t0` to `t3` in Klipper's saved variables, plus `_backup` copies restored after a pause). The touchscreen's filament recap writes that table. When the app sees it, it sets the same table before starting a print instead of rewriting any G-code, so the original file is started as-is. The printer clears the table itself when a print ends or is cancelled. Other printers without that table still use the G-code rewrite described below.
 
+### Mapping file colours to toolheads
+
+When you start a print, the app reads the end of the G-code file, where Orca, Bambu and Prusa slicers write `filament_colour`, `filament_type` and `filament used`. It shows one row per colour the print actually uses, each with a toolhead selector, and **Auto-match** picks the closest loaded colour (and material family) for every row. A warning appears if a chosen toolhead holds a different material than the file expects. If a file has no such comments, the app falls back to Moonraker's metadata, and then to a single tool.
+
 ## Chamber light on the ZR Ultra S
 
 The ZR Ultra S light is switched by the touchscreen software, so it needs a one-time setup on the printer before the app can control it: [docs/chamber-light-setup.md](docs/chamber-light-setup.md).

@@ -8,6 +8,7 @@ import { canStartPrint, printInfo } from '../../../api/selectors';
 import type { FileEntry, GcodeMetadata, SlotConfig } from '../../../api/types';
 import { Sheet } from '../../../components/TempModal';
 import { errorMessage, fmtBytes, fmtDate, fmtDuration } from '../../../lib/format';
+import { autoMatch, fileTools, parseGcodeTail, type FileTool, type TailInfo, sameFamily } from '../../../lib/gcodeInfo';
 import { REMAP_DIR, startPrint, uploadPicked } from '../../../lib/startPrint';
 import { confirm, useCapabilities, usePrinter, useRun } from '../../../store/PrinterContext';
 import { slotLabel, useSlots } from '../../../store/slots';
@@ -26,6 +27,31 @@ function useMetadata(file: string) {
     };
   }, [conn, conn?.client, file]);
   return meta;
+}
+
+/** Colours and materials the sliced file declares, read from the end of the file (cached per file). */
+const tailCache = new Map<string, TailInfo | null>();
+function useTail(file: string | null) {
+  const { conn } = usePrinter();
+  const [tail, setTail] = useState<TailInfo | null | undefined>(file ? tailCache.get(file) : null);
+  useEffect(() => {
+    if (!file) return setTail(null);
+    if (tailCache.has(file)) return setTail(tailCache.get(file));
+    let alive = true;
+    setTail(undefined);
+    conn?.client
+      ?.readFileTail('gcodes', file)
+      .then((t) => {
+        const p = parseGcodeTail(t);
+        tailCache.set(file, p);
+        if (alive) setTail(p);
+      })
+      .catch(() => alive && setTail(null));
+    return () => {
+      alive = false;
+    };
+  }, [conn, conn?.client, file]);
+  return tail;
 }
 
 function thumbUrl(client: NonNullable<ReturnType<typeof usePrinter>['conn']>['client'], file: string, meta?: GcodeMetadata | null) {
@@ -65,12 +91,15 @@ function StartSheet({ file, onClose }: { file: string | null; onClose: () => voi
   const cap = useCapabilities();
   const { slots } = useSlots(conn, config.id, snap.tools.length);
   const meta = useMetadata(file ?? '');
+  const tail = useTail(file);
   const [map, setMap] = useState<ToolMap>({});
   const [step, setStep] = useState<string | null>(null);
   const info = printInfo(snap);
   const nativeKeys = nativeMapKeys(snap.status);
 
-  const used = useMemo(() => (meta?.referenced_tools?.length ? [...meta.referenced_tools].sort((a, b) => a - b) : [0]), [meta]);
+  const loading = meta === undefined || tail === undefined;
+  const fileToolList: FileTool[] = useMemo(() => fileTools(meta, tail), [meta, tail]);
+  const used = useMemo(() => fileToolList.map((t) => t.index), [fileToolList]);
   const toolIdx = snap.tools.map((t) => t.index);
 
   useEffect(() => {
@@ -78,13 +107,14 @@ function StartSheet({ file, onClose }: { file: string | null; onClose: () => voi
     const m: ToolMap = {};
     used.forEach((u, i) => (m[u] = toolIdx.includes(u) ? u : toolIdx[i % Math.max(toolIdx.length, 1)] ?? u));
     setMap(m);
-  }, [file, used.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [file, loading, used.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const slotOf = (i: number): SlotConfig | undefined => slots.find((s) => s.index === i);
   const emptyPicks = used.filter((u) => slotOf(map[u])?.loaded === false);
   const targets = used.map((u) => map[u]);
   const duplicates = new Set(targets).size !== targets.length;
-  const colors = meta?.filament_colors ?? meta?.extruder_colors ?? [];
+  const toolOf = (u: number) => fileToolList.find((t) => t.index === u);
+  const mismatches = used.filter((u) => !sameFamily(toolOf(u)?.type, slotOf(map[u])?.material));
   const canStart = canStartPrint(info.state) && snap.klippyState === 'ready' && !step;
 
   const go = async () => {
@@ -123,12 +153,15 @@ function StartSheet({ file, onClose }: { file: string | null; onClose: () => voi
           </Text>
         ) : null
       ) : (
-      <Card title={used.length > 1 ? 'Filament → toolhead' : 'Print with toolhead'}>
+      <Card title={used.length > 1 ? 'Filament → toolhead' : 'Print with toolhead'} right={loading ? <Dim>Reading colours…</Dim> : used.length > 1 ? <Btn small label="Auto-match" onPress={() => setMap(autoMatch(fileToolList, slots, toolIdx))} /> : undefined}>
         {used.map((u) => (
           <View key={u} style={{ gap: 6 }}>
             <Row>
-              <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: colors[u] ?? c.dim, borderWidth: 1, borderColor: c.dim }} />
-              <Txt>{used.length > 1 ? `Slicer colour ${u + 1}` : 'Whole print'}</Txt>
+              <View style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: toolOf(u)?.color ?? c.dim, borderWidth: 1, borderColor: c.dim }} />
+              <Txt>
+                {used.length > 1 ? `Colour ${u + 1}` : 'Whole print'}
+                {toolOf(u)?.type ? ` · ${toolOf(u)!.type}` : ''}
+              </Txt>
             </Row>
             <Row>
               {snap.tools.map((t) => {
@@ -149,6 +182,11 @@ function StartSheet({ file, onClose }: { file: string | null; onClose: () => voi
       </Card>
       )}
       {emptyPicks.length > 0 ? <Text style={{ color: c.warn }}>A selected toolhead is marked empty. Load filament or choose another.</Text> : null}
+      {mismatches.length > 0 ? (
+        <Text style={{ color: c.warn }}>
+          {mismatches.map((u) => `Colour ${u + 1} is ${toolOf(u)?.type} but T${map[u]} holds ${slotOf(map[u])?.material}`).join('. ')}.
+        </Text>
+      ) : null}
       {duplicates && used.length > 1 ? <Text style={{ color: c.warn }}>Two colours are assigned to the same toolhead.</Text> : null}
       {!isIdentity(map) && nativeKeys.length === 0 ? <Dim>A modified copy of this file will be created with the new tool numbers; the original stays untouched.</Dim> : null}
       {!canStartPrint(info.state) ? <Text style={{ color: c.warn }}>The printer is busy ({info.state}).</Text> : null}
