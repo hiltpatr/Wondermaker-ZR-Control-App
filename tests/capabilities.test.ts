@@ -69,3 +69,18 @@ test('native tool map: detected from save_variables, script writes live and back
   assert.throws(() => nativeToolMapScript({ 0: -1 }, [0]));
   assert.equal(deriveCapabilities({ objectList: ['extruder'], status, tools: [], webcams: [] }).nativeToolMap, true);
 });
+
+import { discoverLights, guessLight } from '../src/api/discovery';
+
+test('ZR Ultra S: CHAMBER_LIGHT_ON/OFF macro pair is found and auto-selected; status LEDs are not mistaken for it', () => {
+  const objects = [
+    'gcode_macro T0', 'gcode_macro _RGB_LOAD', 'gcode_macro _RGB_UNLOAD', 'gcode_macro _RGB_CURRENT', 'gcode_macro _RGB_CLOSE',
+    'gcode_macro LOAD_FILAMENT', 'gcode_macro UNLOAD_FILAMENT', 'gcode_macro CHAMBER_LIGHT_ON', 'gcode_macro CHAMBER_LIGHT_OFF',
+    'output_pin LEVELING', 'output_pin GANTRY', 'neopixel T0_RGB', 'neopixel T1_RGB',
+  ];
+  const guess = guessLight(objects);
+  assert.equal(guess?.onGcode, 'CHAMBER_LIGHT_ON');
+  assert.equal(guess?.offGcode, 'CHAMBER_LIGHT_OFF');
+  const macroPairs = discoverLights(objects).filter((l) => l.key.startsWith('macro '));
+  assert.deepEqual(macroPairs.map((l) => l.onGcode), ['CHAMBER_LIGHT_ON']);
+});
