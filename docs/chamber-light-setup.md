@@ -3,7 +3,7 @@
 On the WonderMaker ZR Ultra S the chamber light is switched by the touchscreen software, not by Klipper. That is why Fluidd and this app have no light button out of the box. This guide adds two small Klipper macros, `CHAMBER_LIGHT_ON` and `CHAMBER_LIGHT_OFF`, that flip the same pin the touchscreen uses. The app finds them on its own.
 
 - Time needed: about 15 minutes.
-- You need: the printer on your network, an SSH login for it (see WonderMaker's documentation), the printer's password for `sudo`, and internet access from the printer.
+- You need: the printer on your network, its SSH login (from WonderMaker's documentation: user `t13dp`, password `TM88888`; the same password is used for `sudo`), and internet access from the printer.
 - Tested on: ZR Ultra S system image 1.1.21. On other firmware versions, do step 1 first and stop if it does not match.
 - This is unofficial and not supported by WonderMaker. It changes a few things on the printer; everything is listed in the Undo section.
 
@@ -21,6 +21,8 @@ Open a terminal (Windows: PowerShell) and log in:
 ```
 ssh t13dp@<printer-ip-address>
 ```
+
+When asked, enter the password `TM88888` (WonderMaker's documented default). If you have changed it, use your own. You will be asked for it again when a `sudo` command runs.
 
 Every command below is typed or pasted on the printer over SSH, in the order shown. Paste one block at a time and check the result before continuing.
 
