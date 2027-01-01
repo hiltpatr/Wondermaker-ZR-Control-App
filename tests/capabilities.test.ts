@@ -84,3 +84,44 @@ test('ZR Ultra S: CHAMBER_LIGHT_ON/OFF macro pair is found and auto-selected; st
   const macroPairs = discoverLights(objects).filter((l) => l.key.startsWith('macro '));
   assert.deepEqual(macroPairs.map((l) => l.onGcode), ['CHAMBER_LIGHT_ON']);
 });
+
+import { applyScreenSlots, parseScreenSlots, ZRU_COLORS, ZRU_MATERIALS } from '../src/lib/zruScreen';
+import { defaultSlots } from '../src/store/slots';
+
+const INI = `[printer]
+model=2
+
+[slot]
+color0=7
+material0=0
+color1=11
+material1=1
+color2=12
+material2=3
+color3=4
+material3=0
+load_len0=100
+load_spd0=5
+load_temp0=220
+
+[nozzle]
+type0=0
+`;
+
+test('ZR screen settings: parse tmt1.ini and import colours and materials', () => {
+  const screen = parseScreenSlots(INI);
+  assert.equal(screen.length, 4);
+  assert.deepEqual(screen[0], { index: 0, color: 7, material: 0, loadTemp: 220, loadLen: 100, loadSpeed: 5 });
+  const { slots, changed } = applyScreenSlots(defaultSlots(4), screen);
+  assert.equal(slots[1].color, '#fe5000'); // the orange picked on the touchscreen
+  assert.equal(slots[1].material, 'PLA Silk');
+  assert.equal(slots[2].material, 'PETG');
+  assert.equal(changed, 4);
+  assert.equal(applyScreenSlots(slots, screen).changed, 0);
+  assert.equal(ZRU_MATERIALS.length, 16);
+  assert.equal(ZRU_COLORS.length, 21);
+  assert.ok(ZRU_COLORS.every((c, i) => c.index === i && /^#[0-9a-f]{6}$/.test(c.hex)));
+  assert.equal(findFilament('PLA Silk')?.material, 'PLA');
+  assert.equal(findFilament('PETG Matte')?.material, 'PETG');
+  assert.equal(findFilament('PET'), undefined);
+});

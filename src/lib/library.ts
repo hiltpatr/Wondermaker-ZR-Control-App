@@ -77,7 +77,11 @@ export const FILAMENTS: FilamentType[] = [
 
 export function findFilament(material: string): FilamentType | undefined {
   const m = material.trim().toUpperCase();
-  return FILAMENTS.find((f) => f.material === m || (m.startsWith('PA') && f.material === 'PA'));
+  const exact = FILAMENTS.find((f) => f.material === m);
+  if (exact) return exact;
+  // Variants such as "PLA Silk" or "PETG Matte" share their base material's range.
+  if (m.startsWith('PA') && !m.startsWith('PAT')) return FILAMENTS.find((f) => f.material === 'PA');
+  return FILAMENTS.find((f) => m.startsWith(f.material + ' ') || m.startsWith(f.material + '-'));
 }
 
 /** One-line hint like "Typical: nozzle 190–220°, bed 50–65°". */

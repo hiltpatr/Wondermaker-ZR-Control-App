@@ -9,6 +9,7 @@ import { CameraView } from '../../../components/CameraView';
 import { TempModal } from '../../../components/TempModal';
 import { ToolSheet } from '../../../components/ToolSheet';
 import { findModel } from '../../../lib/library';
+import { ZRU_SOLID_PALETTE } from '../../../lib/zruScreen';
 import { fmtDuration, fmtTemp } from '../../../lib/format';
 import { confirm, useCapabilities, usePrinter, useRun } from '../../../store/PrinterContext';
 import { setDashboardOrder } from '../../../store/printers';
@@ -177,6 +178,7 @@ function ToolsCard() {
           slot={slots.find((x) => x.index === editTool)!}
           multi={cap.multiTool}
           enclosed={findModel(config.modelId)?.enclosed}
+          palette={cap.nativeToolMap ? ZRU_SOLID_PALETTE : undefined}
           onSaveSlot={async (next) => {
             await save(slots.map((x) => (x.index === next.index ? next : x)));
             setEditTool(null);
@@ -194,6 +196,7 @@ function ToolEditor({
   slot,
   multi,
   enclosed,
+  palette,
   onSaveSlot,
   onSetTemp,
   onClose,
@@ -202,6 +205,7 @@ function ToolEditor({
   slot: import('../../../api/types').SlotConfig;
   multi: boolean;
   enclosed?: boolean;
+  palette?: string[];
   onSaveSlot: (s: import('../../../api/types').SlotConfig) => void | Promise<void>;
   onSetTemp: (target: number, heater: string) => void;
   onClose: () => void;
@@ -217,6 +221,7 @@ function ToolEditor({
       slot={slot}
       currentTarget={h?.target ?? 0}
       enclosed={enclosed}
+      palette={palette}
       onSaveSlot={onSaveSlot}
       onSetTemp={(v) => onSetTemp(v, tool.extruder)}
     />

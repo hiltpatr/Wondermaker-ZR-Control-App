@@ -1,10 +1,12 @@
 import { router } from 'expo-router';
 import React, { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Alert, Text, View } from 'react-native';
+import { errorMessage } from '../../../lib/format';
 import { discoverLights } from '../../../api/discovery';
 import type { LightConfig, SlotConfig } from '../../../api/types';
 import { PrinterForm } from '../../../components/PrinterForm';
 import { confirm, useCapabilities, usePrinter } from '../../../store/PrinterContext';
+import { applyScreenSlots, parseScreenSlots } from '../../../lib/zruScreen';
 import { FILAMENTS, filamentHint, findFilament, findModel } from '../../../lib/library';
 import { getApiKey, removePrinter, savePrinter } from '../../../store/printers';
 import { slotLabel, useSlots } from '../../../store/slots';
@@ -102,6 +104,25 @@ function SlotSettings() {
         </View>
       ))}
       <Btn label="Save filament info" kind="primary" onPress={() => void save(draft)} />
+      {cap.nativeToolMap ? (
+        <Btn
+          label="Import colours & materials from printer screen"
+          onPress={async () => {
+            try {
+              const text = await conn!.client!.readFile('config', 'tmt1.ini');
+              const screen = parseScreenSlots(text);
+              if (!screen.length) return Alert.alert('Nothing found', 'The printer screen settings file has no filament section.');
+              const { slots: next, changed } = applyScreenSlots(draft, screen);
+              setDraft(next);
+              await save(next);
+              Alert.alert('Imported', changed ? `Updated ${changed} toolhead${changed === 1 ? '' : 's'} from the touchscreen.` : 'Already matches the touchscreen.');
+            } catch (e) {
+              Alert.alert('Could not read the screen settings', errorMessage(e));
+            }
+          }}
+        />
+      ) : null}
+      {cap.nativeToolMap ? <Dim>One-way: the touchscreen does not pick up changes made here, so edit there too if you want both to match.</Dim> : null}
     </Card>
   );
 }

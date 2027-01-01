@@ -21,6 +21,7 @@ export function ToolSheet({
   enclosed,
   onSaveSlot,
   onSetTemp,
+  palette = COLORS,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -30,6 +31,8 @@ export function ToolSheet({
   enclosed?: boolean;
   onSaveSlot: (next: SlotConfig) => void | Promise<void>;
   onSetTemp: (target: number) => void;
+  /** Colour swatches to offer; the ZR Ultra S passes the touchscreen's own palette. */
+  palette?: string[];
 }) {
   const [draft, setDraft] = useState<SlotConfig>(slot);
   const [temp, setTemp] = useState(String(Math.round(currentTarget)));
@@ -61,7 +64,7 @@ export function ToolSheet({
 
       <Text style={{ color: c.dim, fontSize: 12, fontWeight: '600' }}>Colour</Text>
       <Row>
-        {COLORS.map((col) => (
+        {palette.map((col) => (
           <Chip
             key={col}
             label={col.toLowerCase() === draft.color.toLowerCase() ? '✓' : ' '}
