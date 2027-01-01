@@ -52,3 +52,20 @@ test('library: unique ids, sane data, lookups', () => {
   assert.equal(findFilament('PA12-CF')?.material, 'PA');
   assert.match(filamentHint(findFilament('ABS')!, false), /enclosure recommended/);
 });
+
+import { currentNativeMap, nativeMapKeys, nativeToolMapScript } from '../src/api/nativeToolMap';
+
+test('native tool map: detected from save_variables, script writes live and backup values', () => {
+  const status = { save_variables: { variables: { box_modify_t0: 0, box_modify_t1: 1, box_modify_t2: 2, box_modify_t3: 3, other: 5 } } };
+  assert.deepEqual(nativeMapKeys(status), [0, 1, 2, 3]);
+  assert.deepEqual(currentNativeMap(status), { 0: 0, 1: 1, 2: 2, 3: 3 });
+  const script = nativeToolMapScript({ 0: 2, 1: 3 }, [0, 1, 2, 3]).split('\n');
+  assert.equal(script.length, 8);
+  assert.ok(script.includes('SAVE_VARIABLE VARIABLE=box_modify_t0 VALUE=2'));
+  assert.ok(script.includes('SAVE_VARIABLE VARIABLE=box_modify_t0_backup VALUE=2'));
+  // Unmapped slicer tools keep their own number so stale entries are cleared.
+  assert.ok(script.includes('SAVE_VARIABLE VARIABLE=box_modify_t2 VALUE=2'));
+  assert.deepEqual(nativeMapKeys({}), []);
+  assert.throws(() => nativeToolMapScript({ 0: -1 }, [0]));
+  assert.equal(deriveCapabilities({ objectList: ['extruder'], status, tools: [], webcams: [] }).nativeToolMap, true);
+});

@@ -2,6 +2,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import type { MoonrakerClient } from '../api/moonraker';
 import { basename, dirname } from '../api/moonraker';
 import { isIdentity, remapGcode, type ToolMap } from '../api/gcodeRemap';
+import { nativeToolMapScript } from '../api/nativeToolMap';
 
 export const REMAP_DIR = 'app_remapped';
 
@@ -10,6 +11,8 @@ export interface StartResult {
   remapped: boolean;
   changedLines: number;
   inserted: boolean;
+  /** The printer's own mapping table was set (no file copy made). */
+  nativeMapped?: boolean;
 }
 
 /**
@@ -22,7 +25,16 @@ export async function startPrint(
   file: string,
   map: ToolMap,
   onStep: (s: string) => void = () => {},
+  /** Slicer tools the printer's own mapping table covers (see nativeToolMap.ts). Empty/undefined = rewrite G-code instead. */
+  nativeKeys: number[] = [],
 ): Promise<StartResult> {
+  if (nativeKeys.length > 0) {
+    onStep('Setting toolhead mapping…');
+    await client.gcode(nativeToolMapScript(map, nativeKeys));
+    onStep('Starting print…');
+    await client.printStart(file);
+    return { startedFile: file, remapped: false, changedLines: 0, inserted: false, nativeMapped: !isIdentity(map) };
+  }
   if (isIdentity(map)) {
     onStep('Starting print…');
     await client.printStart(file);

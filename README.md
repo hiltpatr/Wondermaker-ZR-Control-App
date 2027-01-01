@@ -76,6 +76,10 @@ The app works out what a printer can do from the Klipper objects it reports, so 
 
 Pick a model when adding a printer (optional) for sensible defaults before it first connects. Live detection always overrides the model. The built-in library of printers and filament temperature ranges is original, approximate data, not copied from OrcaSlicer (its profiles are AGPL-3.0, this repo is MIT). Treat filament temperatures as starting points and check your spool.
 
+## Toolhead mapping on the ZR Ultra S
+
+The printer keeps its own table of which toolhead each slicer tool uses (`box_modify_t0` to `t3` in Klipper's saved variables, plus `_backup` copies restored after a pause). The touchscreen's filament recap writes that table. When the app sees it, it sets the same table before starting a print instead of rewriting any G-code, so the original file is started as-is. The printer clears the table itself when a print ends or is cancelled. Other printers without that table still use the G-code rewrite described below.
+
 ## Adding your printer
 
 1. Add printer → enter the IP you use to open Fluidd, port **80** (Fluidd's nginx also serves the Moonraker API; use 7125 to talk to Moonraker directly).

@@ -113,7 +113,7 @@ export function buildSubscription(objectList: string[], extra: string[] = []): R
   const want: Record<string, null> = {};
   const exact = new Set([
     'heater_bed', 'fan', 'print_stats', 'display_status', 'virtual_sdcard', 'toolhead', 'gcode_move',
-    'idle_timeout', 'webhooks', 'pause_resume', 'toolchanger',
+    'idle_timeout', 'webhooks', 'pause_resume', 'toolchanger', 'save_variables',
   ]);
   const prefixes = [
     'heater_generic ', 'temperature_sensor ', 'temperature_fan ', 'fan_generic ', 'heater_fan ',

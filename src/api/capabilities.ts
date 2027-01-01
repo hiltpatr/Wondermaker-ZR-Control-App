@@ -1,4 +1,5 @@
 import { discoverLights } from './discovery';
+import { nativeMapKeys } from './nativeToolMap';
 import type { PrinterConfig, PrinterStatus, ToolInfo, Webcam } from './types';
 
 /**
@@ -24,6 +25,8 @@ export interface Capabilities {
   filamentSensor: boolean;
   /** Macros exist that the Control screen can list. */
   macros: boolean;
+  /** The printer keeps its own slicer-tool -> toolhead table (box_modify_tN saved variables). */
+  nativeToolMap: boolean;
   /** Input shaper / resonance testing is configured. */
   inputShaper: boolean;
   /** Bed mesh / probing is configured. */
@@ -57,6 +60,7 @@ export function deriveCapabilities(i: CapabilityInput): Capabilities {
     partFan: o.includes('fan') || has(o, /^fan_generic\s+.*(part|cooling)/i),
     filamentSensor: has(o, /^filament_(switch|motion)_sensor\s+/),
     macros: has(o, /^gcode_macro\s+[^_]/),
+    nativeToolMap: nativeMapKeys(i.status).length > 0,
     inputShaper: o.includes('input_shaper') || o.includes('resonance_tester'),
     bedMesh: o.includes('bed_mesh'),
   };
@@ -75,6 +79,7 @@ export const UNKNOWN_CAPABILITIES: Capabilities = {
   partFan: true,
   filamentSensor: false,
   macros: false,
+  nativeToolMap: false,
   inputShaper: false,
   bedMesh: false,
 };

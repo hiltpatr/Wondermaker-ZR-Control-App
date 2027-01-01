@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Image, Pressable, Text, View } from 'react-native';
 import { isIdentity, type ToolMap } from '../../../api/gcodeRemap';
 import { basename } from '../../../api/moonraker';
+import { nativeMapKeys } from '../../../api/nativeToolMap';
 import { canStartPrint, printInfo } from '../../../api/selectors';
 import type { FileEntry, GcodeMetadata, SlotConfig } from '../../../api/types';
 import { Sheet } from '../../../components/TempModal';
@@ -67,6 +68,7 @@ function StartSheet({ file, onClose }: { file: string | null; onClose: () => voi
   const [map, setMap] = useState<ToolMap>({});
   const [step, setStep] = useState<string | null>(null);
   const info = printInfo(snap);
+  const nativeKeys = nativeMapKeys(snap.status);
 
   const used = useMemo(() => (meta?.referenced_tools?.length ? [...meta.referenced_tools].sort((a, b) => a - b) : [0]), [meta]);
   const toolIdx = snap.tools.map((t) => t.index);
@@ -88,9 +90,11 @@ function StartSheet({ file, onClose }: { file: string | null; onClose: () => voi
   const go = async () => {
     if (!file || !conn?.client) return;
     try {
-      const r = await startPrint(conn.client, file, map, setStep);
+      const r = await startPrint(conn.client, file, map, setStep, nativeKeys);
       onClose();
-      if (r.remapped) {
+      if (r.nativeMapped) {
+        Alert.alert('Print started', 'The printer\'s own toolhead mapping was set for this print (the same table the touchscreen uses). It resets when the print ends or is cancelled.');
+      } else if (r.remapped) {
         Alert.alert(
           'Print started',
           r.inserted
@@ -146,7 +150,7 @@ function StartSheet({ file, onClose }: { file: string | null; onClose: () => voi
       )}
       {emptyPicks.length > 0 ? <Text style={{ color: c.warn }}>A selected toolhead is marked empty. Load filament or choose another.</Text> : null}
       {duplicates && used.length > 1 ? <Text style={{ color: c.warn }}>Two colours are assigned to the same toolhead.</Text> : null}
-      {!isIdentity(map) ? <Dim>A modified copy of this file will be created with the new tool numbers; the original stays untouched.</Dim> : null}
+      {!isIdentity(map) && nativeKeys.length === 0 ? <Dim>A modified copy of this file will be created with the new tool numbers; the original stays untouched.</Dim> : null}
       {!canStartPrint(info.state) ? <Text style={{ color: c.warn }}>The printer is busy ({info.state}).</Text> : null}
       <Row>
         <Btn label="Cancel" kind="ghost" style={{ flex: 1 }} disabled={!!step} onPress={onClose} />
