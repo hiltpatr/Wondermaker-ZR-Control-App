@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useReducer } from 'react';
 import type { PrinterConnection } from '../api/connection';
 import type { SlotConfig } from '../api/types';
 
@@ -22,48 +22,76 @@ function normalise(saved: SlotConfig[] | null, count: number): SlotConfig[] {
   return base.map((b) => ({ ...b, ...(saved.find((s) => s.index === b.index) ?? {}) }));
 }
 
+// One shared copy per printer, so the Dashboard, Settings and the filament editor always agree.
+const cache = new Map<string, SlotConfig[]>();
+const listeners = new Map<string, Set<() => void>>();
+/** Printers with a save in flight: a concurrent refresh must not overwrite the newer value with a stale read. */
+const saving = new Set<string>();
+
+function subscribe(id: string, fn: () => void) {
+  let set = listeners.get(id);
+  if (!set) listeners.set(id, (set = new Set()));
+  set.add(fn);
+  return () => {
+    set!.delete(fn);
+  };
+}
+
+function publish(id: string, slots: SlotConfig[]) {
+  cache.set(id, slots);
+  listeners.get(id)?.forEach((fn) => fn());
+}
+
 /**
  * What is loaded in each toolhead. Stored on the printer itself (Moonraker's database) so every phone
  * sees the same labels, with a local copy as fallback when the printer is unreachable.
+ * All screens share one copy per printer; `refresh` re-reads it from the printer.
  */
 export function useSlots(conn: PrinterConnection | undefined, id: string, toolCount: number) {
   const count = Math.max(toolCount, 1);
-  const [slots, setSlots] = useState<SlotConfig[]>(() => defaultSlots(count));
+  const [, rerender] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => subscribe(id, rerender), [id]);
+
+  const refresh = useCallback(async () => {
+    let saved: SlotConfig[] | null = null;
+    try {
+      saved = (await conn?.client?.dbGet<SlotConfig[]>(NS, 'slots')) ?? null;
+    } catch {
+      /* fall back to local */
+    }
+    if (!saved) {
+      const local = await AsyncStorage.getItem(`slots.${id}`);
+      saved = local ? JSON.parse(local) : null;
+    }
+    if (saving.has(id)) return;
+    publish(id, saved ?? []);
+  }, [conn, id]);
 
   useEffect(() => {
-    let alive = true;
-    (async () => {
-      let saved: SlotConfig[] | null = null;
-      try {
-        saved = (await conn?.client?.dbGet<SlotConfig[]>(NS, 'slots')) ?? null;
-      } catch {
-        /* fall back to local */
-      }
-      if (!saved) {
-        const local = await AsyncStorage.getItem(`slots.${id}`);
-        saved = local ? JSON.parse(local) : null;
-      }
-      if (alive) setSlots(normalise(saved, count));
-    })();
-    return () => {
-      alive = false;
-    };
-  }, [conn, conn?.client, id, count]);
+    void refresh();
+  }, [refresh, conn?.client]);
 
   const save = useCallback(
     async (next: SlotConfig[]) => {
-      setSlots(next);
-      await AsyncStorage.setItem(`slots.${id}`, JSON.stringify(next));
+      publish(id, next);
+      saving.add(id);
       try {
-        await conn?.client?.dbSet(NS, 'slots', next);
-      } catch {
-        /* local copy is enough */
+        await AsyncStorage.setItem(`slots.${id}`, JSON.stringify(next));
+        try {
+          await conn?.client?.dbSet(NS, 'slots', next);
+        } catch {
+          /* local copy is enough */
+        }
+      } finally {
+        saving.delete(id);
       }
     },
     [conn, id],
   );
 
-  return { slots, save };
+  const cached = cache.get(id);
+  const slots = normalise(cached && cached.length ? cached : null, count);
+  return { slots, save, refresh };
 }
 
 export function slotLabel(s: SlotConfig | undefined, fallbackIndex: number): string {

@@ -86,7 +86,7 @@ The ZR Ultra S light is switched by the touchscreen software, so it needs a one-
 
 ## Filament colours and materials on the ZR Ultra S
 
-Tap the pencil button on a toolhead tile to set its material, colour, name, loaded state and nozzle temperature. This is saved on the printer (Moonraker database), so all your phones agree. The touchscreen keeps its own copy in `tmt1.ini` and does not re-read it while running, so it cannot pick up changes made in the app. Settings has an **Import colours & materials from printer screen** button that copies the touchscreen's values into the app (one way, read only). The colour and material tables were read from system image 1.1.21; colours 16 to 20 are special finishes with unconfirmed names.
+Tap the pencil button on a toolhead tile to set its material, colour, name, loaded state and nozzle temperature. This is saved on the printer (Moonraker database), so all your phones agree. The touchscreen keeps its own copy in `tmt1.ini` and does not re-read it while running, so it cannot pick up changes made in the app. The toolhead tile has a **Sync** button, and Settings an **Import colours & materials from printer screen** button, that copy the touchscreen's values into the app (one way, read only; on other printers Sync re-reads the shared copy saved on the printer). The colour and material tables were read from system image 1.1.21; colours 16 to 20 are special finishes with unconfirmed names.
 
 ## Adding your printer
 

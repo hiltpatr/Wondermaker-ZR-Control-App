@@ -102,3 +102,23 @@ export function applyScreenSlots(current: SlotConfig[], screen: ScreenSlot[]): {
   });
   return { slots, changed };
 }
+
+/** Read the touchscreen's settings through Moonraker and apply its colours and materials. Read only. */
+export async function importScreenSlots(
+  client: { readFile(root: string, path: string): Promise<string> },
+  current: SlotConfig[],
+): Promise<{ slots: SlotConfig[]; changed: number; summary: string }> {
+  const text = await client.readFile('config', 'tmt1.ini');
+  const screen = parseScreenSlots(text);
+  if (!screen.length) throw new Error('The printer screen settings file has no filament section.');
+  const { slots, changed } = applyScreenSlots(current, screen);
+  const summary = screen
+    .filter((sc) => slots.some((s) => s.index === sc.index))
+    .map((sc) => {
+      const col = ZRU_COLORS.find((c) => c.index === sc.color)?.name ?? `colour ${sc.color}`;
+      const mat = sc.material !== undefined ? ZRU_MATERIALS[sc.material] ?? `material ${sc.material}` : '?';
+      return `T${sc.index} ${col} ${mat}`;
+    })
+    .join(', ');
+  return { slots, changed, summary };
+}

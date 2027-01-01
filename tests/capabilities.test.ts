@@ -125,3 +125,15 @@ test('ZR screen settings: parse tmt1.ini and import colours and materials', () =
   assert.equal(findFilament('PETG Matte')?.material, 'PETG');
   assert.equal(findFilament('PET'), undefined);
 });
+
+import { importScreenSlots } from '../src/lib/zruScreen';
+
+test('importScreenSlots reads tmt1.ini from the config root and summarises it', async () => {
+  const calls: string[] = [];
+  const client = { readFile: async (root: string, path: string) => (calls.push(`${root}/${path}`), INI) };
+  const r = await importScreenSlots(client, defaultSlots(4));
+  assert.deepEqual(calls, ['config/tmt1.ini']);
+  assert.equal(r.changed, 4);
+  assert.match(r.summary, /T1 Orange PLA Silk/);
+  await assert.rejects(importScreenSlots({ readFile: async () => '[printer]\nmodel=2\n' }, defaultSlots(4)), /no filament section/);
+});

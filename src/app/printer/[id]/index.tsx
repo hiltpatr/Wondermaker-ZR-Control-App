@@ -9,7 +9,8 @@ import { CameraView } from '../../../components/CameraView';
 import { TempModal } from '../../../components/TempModal';
 import { ToolSheet } from '../../../components/ToolSheet';
 import { findModel } from '../../../lib/library';
-import { ZRU_SOLID_PALETTE } from '../../../lib/zruScreen';
+import { importScreenSlots, ZRU_SOLID_PALETTE } from '../../../lib/zruScreen';
+import { errorMessage } from '../../../lib/format';
 import { fmtDuration, fmtTemp } from '../../../lib/format';
 import { confirm, useCapabilities, usePrinter, useRun } from '../../../store/PrinterContext';
 import { setDashboardOrder } from '../../../store/printers';
@@ -112,15 +113,40 @@ function ToolsCard() {
   const { conn, snap, config } = usePrinter();
   const { run } = useRun();
   const cap = useCapabilities();
-  const { slots, save } = useSlots(conn, config.id, snap.tools.length);
+  const { slots, save, refresh } = useSlots(conn, config.id, snap.tools.length);
   const [editTool, setEditTool] = useState<number | null>(null);
+  const [syncing, setSyncing] = useState(false);
+  const [syncMsg, setSyncMsg] = useState<string | null>(null);
+
+  // Pull filament info from the printer: the touchscreen's values on the ZR Ultra S, otherwise the shared copy saved on the printer.
+  const sync = async () => {
+    if (!conn?.client) return;
+    setSyncing(true);
+    setSyncMsg(null);
+    try {
+      if (cap.nativeToolMap) {
+        const r = await importScreenSlots(conn.client, slots);
+        await save(r.slots);
+        setSyncMsg(`Touchscreen: ${r.summary}`);
+      } else {
+        await refresh();
+        setSyncMsg('Filament info refreshed from the printer.');
+      }
+    } catch (e) {
+      setSyncMsg(`Sync failed: ${errorMessage(e)}`);
+    } finally {
+      setSyncing(false);
+    }
+  };
 
   if (snap.klippyState !== 'ready') return null;
   const printing = printInfo(snap).state === 'printing';
 
   return (
     <>
-      <Card title={cap.multiTool ? 'Toolheads' : 'Nozzle'} right={<Dim>{cap.multiTool ? 'tap = select · ✎ = filament & temp' : 'tap or ✎ = filament & temp'}</Dim>}>
+      <Card title={cap.multiTool ? 'Toolheads' : 'Nozzle'} right={<Btn small label={syncing ? 'Syncing…' : '⟳ Sync'} disabled={syncing} onPress={sync} />}>
+        <Dim>{cap.multiTool ? 'Tap = select · ✎ = filament & temperature' : 'Tap or ✎ = filament & temperature'}</Dim>
+        {syncMsg ? <Dim>{syncMsg}</Dim> : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {snap.tools.map((t) => {
             const h = heater(snap, t.extruder);

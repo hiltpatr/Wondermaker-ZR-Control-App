@@ -6,7 +6,7 @@ import { discoverLights } from '../../../api/discovery';
 import type { LightConfig, SlotConfig } from '../../../api/types';
 import { PrinterForm } from '../../../components/PrinterForm';
 import { confirm, useCapabilities, usePrinter } from '../../../store/PrinterContext';
-import { applyScreenSlots, parseScreenSlots } from '../../../lib/zruScreen';
+import { importScreenSlots } from '../../../lib/zruScreen';
 import { FILAMENTS, filamentHint, findFilament, findModel } from '../../../lib/library';
 import { getApiKey, removePrinter, savePrinter } from '../../../store/printers';
 import { slotLabel, useSlots } from '../../../store/slots';
@@ -109,13 +109,10 @@ function SlotSettings() {
           label="Import colours & materials from printer screen"
           onPress={async () => {
             try {
-              const text = await conn!.client!.readFile('config', 'tmt1.ini');
-              const screen = parseScreenSlots(text);
-              if (!screen.length) return Alert.alert('Nothing found', 'The printer screen settings file has no filament section.');
-              const { slots: next, changed } = applyScreenSlots(draft, screen);
-              setDraft(next);
-              await save(next);
-              Alert.alert('Imported', changed ? `Updated ${changed} toolhead${changed === 1 ? '' : 's'} from the touchscreen.` : 'Already matches the touchscreen.');
+              const r = await importScreenSlots(conn!.client!, draft);
+              setDraft(r.slots);
+              await save(r.slots);
+              Alert.alert('Imported', `${r.changed ? `Updated ${r.changed} toolhead${r.changed === 1 ? '' : 's'}` : 'Already matched'}. Touchscreen: ${r.summary}`);
             } catch (e) {
               Alert.alert('Could not read the screen settings', errorMessage(e));
             }
