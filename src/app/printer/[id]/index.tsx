@@ -7,6 +7,8 @@ import { canStartPrint, chamber, heater, printInfo } from '../../../api/selector
 import { moveKey, normalizeOrder } from '../../../lib/order';
 import { CameraView } from '../../../components/CameraView';
 import { TempModal } from '../../../components/TempModal';
+import { ToolSheet } from '../../../components/ToolSheet';
+import { findModel } from '../../../lib/library';
 import { fmtDuration, fmtTemp } from '../../../lib/format';
 import { confirm, useCapabilities, usePrinter, useRun } from '../../../store/PrinterContext';
 import { setDashboardOrder } from '../../../store/printers';
@@ -109,15 +111,15 @@ function ToolsCard() {
   const { conn, snap, config } = usePrinter();
   const { run } = useRun();
   const cap = useCapabilities();
-  const { slots } = useSlots(conn, config.id, snap.tools.length);
-  const [editing, setEditing] = useState<{ title: string; heater: string; current: number } | null>(null);
+  const { slots, save } = useSlots(conn, config.id, snap.tools.length);
+  const [editTool, setEditTool] = useState<number | null>(null);
 
   if (snap.klippyState !== 'ready') return null;
   const printing = printInfo(snap).state === 'printing';
 
   return (
     <>
-      <Card title={cap.multiTool ? 'Toolheads' : 'Nozzle'} right={<Dim>{cap.multiTool ? 'tap = select · hold = set temp' : 'tap = set temp'}</Dim>}>
+      <Card title={cap.multiTool ? 'Toolheads' : 'Nozzle'} right={<Dim>{cap.multiTool ? 'tap = select · ✎ = filament & temp' : 'tap or ✎ = filament & temp'}</Dim>}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {snap.tools.map((t) => {
             const h = heater(snap, t.extruder);
@@ -136,20 +138,25 @@ function ToolsCard() {
                   gap: 4,
                 }}
                 onPress={() => {
-                  if (!cap.multiTool) return setEditing({ title: 'Nozzle temperature', heater: t.extruder, current: h?.target ?? 0 });
+                  if (!cap.multiTool) return setEditTool(t.index);
                   if (isActive) return;
                   const go = () => run(`Select T${t.index}`, () => conn!.gcode(selectTool(t.index)));
                   if (printing) confirm('Printing', 'Changing tool mid-print will disturb the print.', 'Change anyway', go, true);
                   else go();
                 }}
-                onLongPress={() => setEditing({ title: `T${t.index} nozzle`, heater: t.extruder, current: h?.target ?? 0 })}
+                onLongPress={() => setEditTool(t.index)}
               >
                 <Row style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}>
                   <Row style={{ gap: 6, flexWrap: 'nowrap' }}>
                     <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: slot?.loaded === false ? 'transparent' : slot?.color ?? c.dim, borderWidth: 1, borderColor: c.dim }} />
                     <Text style={{ color: c.text, fontWeight: '700', fontSize: 16 }}>{cap.multiTool ? `T${t.index}` : 'Hotend'}</Text>
                   </Row>
-                  {isActive && cap.multiTool ? <Pill label="ACTIVE" tone="accent" /> : null}
+                  <Row style={{ gap: 6, flexWrap: 'nowrap' }}>
+                    {isActive && cap.multiTool ? <Pill label="ACTIVE" tone="accent" /> : null}
+                    <Pressable hitSlop={10} onPress={() => setEditTool(t.index)} style={{ paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8, borderWidth: 1, borderColor: c.border }}>
+                      <Text style={{ color: c.accent, fontSize: 14 }}>✎</Text>
+                    </Pressable>
+                  </Row>
                 </Row>
                 <Text style={{ color: c.dim, fontSize: 12 }} numberOfLines={1}>
                   {slot?.loaded === false ? 'Empty' : slotLabel(slot, t.index)}
@@ -164,14 +171,55 @@ function ToolsCard() {
           {snap.tools.length === 0 ? <Dim>No extruders found.</Dim> : null}
         </View>
       </Card>
-      <TempModal
-        visible={!!editing}
-        title={editing?.title ?? ''}
-        current={editing?.current ?? 0}
-        onClose={() => setEditing(null)}
-        onSubmit={(v) => editing && run('Set temperature', () => conn!.gcode(setHeater(editing.heater, v)))}
-      />
+      {editTool !== null ? (
+        <ToolEditor
+          tool={snap.tools.find((t) => t.index === editTool)!}
+          slot={slots.find((x) => x.index === editTool)!}
+          multi={cap.multiTool}
+          enclosed={findModel(config.modelId)?.enclosed}
+          onSaveSlot={async (next) => {
+            await save(slots.map((x) => (x.index === next.index ? next : x)));
+            setEditTool(null);
+          }}
+          onSetTemp={(v, heaterName) => run('Set temperature', () => conn!.gcode(setHeater(heaterName, v)))}
+          onClose={() => setEditTool(null)}
+        />
+      ) : null}
     </>
+  );
+}
+
+function ToolEditor({
+  tool,
+  slot,
+  multi,
+  enclosed,
+  onSaveSlot,
+  onSetTemp,
+  onClose,
+}: {
+  tool: { index: number; extruder: string };
+  slot: import('../../../api/types').SlotConfig;
+  multi: boolean;
+  enclosed?: boolean;
+  onSaveSlot: (s: import('../../../api/types').SlotConfig) => void | Promise<void>;
+  onSetTemp: (target: number, heater: string) => void;
+  onClose: () => void;
+}) {
+  const { snap } = usePrinter();
+  const h = heater(snap, tool.extruder);
+  if (!slot) return null;
+  return (
+    <ToolSheet
+      visible
+      onClose={onClose}
+      title={multi ? `T${tool.index} · filament & temperature` : 'Hotend · filament & temperature'}
+      slot={slot}
+      currentTarget={h?.target ?? 0}
+      enclosed={enclosed}
+      onSaveSlot={onSaveSlot}
+      onSetTemp={(v) => onSetTemp(v, tool.extruder)}
+    />
   );
 }
 
