@@ -26,6 +26,8 @@ export interface PrinterConfig {
   light?: LightConfig;
   /** Order of the Dashboard tiles for this printer (see DASHBOARD_TILES). */
   dashboardOrder?: string[];
+  /** Library model picked when the printer was added (see lib/library.ts). Live detection overrides it. */
+  modelId?: string;
 }
 
 export type PrintState = 'standby' | 'printing' | 'paused' | 'complete' | 'error' | 'cancelled';

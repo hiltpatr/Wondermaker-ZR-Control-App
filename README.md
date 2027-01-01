@@ -65,6 +65,17 @@ Rotating the phone is allowed (the camera's full-screen view works best in lands
 Release builds: `npx eas-cli@latest build --platform android` (or `ios`). Change the bundle id/package in `app.json` first
 (`com.example.zrcontrol`). Plain HTTP to printers is allowed on both platforms, because home printers rarely have certificates.
 
+## Adapts to each printer
+
+The app works out what a printer can do from the Klipper objects it reports, so the interface only shows what applies:
+
+- One toolhead: no toolhead selection or filament-to-toolhead mapping; the Dashboard shows a single "Nozzle" tile and Settings shows "Loaded filament".
+- Several toolheads or a toolchanger: tool selection, per-toolhead filament labels, and the remap step when starting a print.
+- No chamber light found: the light tile and Control card are hidden (you can still configure one in Settings).
+- No camera, no heated bed or chamber sensor, no part fan, or no macros: those tiles and controls are hidden.
+
+Pick a model when adding a printer (optional) for sensible defaults before it first connects. Live detection always overrides the model. The built-in library of printers and filament temperature ranges is original, approximate data, not copied from OrcaSlicer (its profiles are AGPL-3.0, this repo is MIT). Treat filament temperatures as starting points and check your spool.
+
 ## Adding your printer
 
 1. Add printer → enter the IP you use to open Fluidd, port **80** (Fluidd's nginx also serves the Moonraker API; use 7125 to talk to Moonraker directly).

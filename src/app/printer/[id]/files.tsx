@@ -8,7 +8,7 @@ import type { FileEntry, GcodeMetadata, SlotConfig } from '../../../api/types';
 import { Sheet } from '../../../components/TempModal';
 import { errorMessage, fmtBytes, fmtDate, fmtDuration } from '../../../lib/format';
 import { REMAP_DIR, startPrint, uploadPicked } from '../../../lib/startPrint';
-import { confirm, usePrinter, useRun } from '../../../store/PrinterContext';
+import { confirm, useCapabilities, usePrinter, useRun } from '../../../store/PrinterContext';
 import { slotLabel, useSlots } from '../../../store/slots';
 import { Btn, Card, Chip, Dim, Row, Screen, Txt, c } from '../../../ui/kit';
 import { Alert } from 'react-native';
@@ -61,6 +61,7 @@ function FileRow({ file, onPress }: { file: FileEntry; onPress: () => void }) {
 
 function StartSheet({ file, onClose }: { file: string | null; onClose: () => void }) {
   const { conn, snap, config } = usePrinter();
+  const cap = useCapabilities();
   const { slots } = useSlots(conn, config.id, snap.tools.length);
   const meta = useMetadata(file ?? '');
   const [map, setMap] = useState<ToolMap>({});
@@ -111,6 +112,13 @@ function StartSheet({ file, onClose }: { file: string | null; onClose: () => voi
         {meta?.estimated_time ? `Estimated ${fmtDuration(meta.estimated_time)}` : 'No slicer metadata for this file'}
         {meta?.filament_weight_total ? ` · ${meta.filament_weight_total.toFixed(1)} g` : ''}
       </Dim>
+      {!cap.multiTool ? (
+        used.length > 1 ? (
+          <Text style={{ color: c.warn }}>
+            This file uses {used.length} tools but this printer has one toolhead, so everything will print with it.
+          </Text>
+        ) : null
+      ) : (
       <Card title={used.length > 1 ? 'Filament → toolhead' : 'Print with toolhead'}>
         {used.map((u) => (
           <View key={u} style={{ gap: 6 }}>
@@ -135,6 +143,7 @@ function StartSheet({ file, onClose }: { file: string | null; onClose: () => voi
           </View>
         ))}
       </Card>
+      )}
       {emptyPicks.length > 0 ? <Text style={{ color: c.warn }}>A selected toolhead is marked empty. Load filament or choose another.</Text> : null}
       {duplicates && used.length > 1 ? <Text style={{ color: c.warn }}>Two colours are assigned to the same toolhead.</Text> : null}
       {!isIdentity(map) ? <Dim>A modified copy of this file will be created with the new tool numbers; the original stays untouched.</Dim> : null}

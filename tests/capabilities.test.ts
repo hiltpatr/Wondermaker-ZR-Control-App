@@ -1,0 +1,54 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { deriveCapabilities, visibleTiles, type DashboardTile } from '../src/api/capabilities';
+import { FILAMENTS, filamentHint, findFilament, findModel, PRINTER_MODELS } from '../src/lib/library';
+
+const base = { status: {}, tools: [], webcams: [] };
+
+test('toolchanger printer with chamber heater, light and camera', () => {
+  const cap = deriveCapabilities({
+    objectList: ['toolchanger', 'tool T0', 'tool T1', 'heater_bed', 'heater_generic chamber', 'output_pin caselight', 'fan', 'gcode_macro PRINT_START'],
+    status: {},
+    tools: [{ index: 0, extruder: 'extruder' }, { index: 1, extruder: 'extruder1' }],
+    webcams: [{ name: 'c', enabled: true, snapshot_url: '', stream_url: '' }],
+  });
+  assert.equal(cap.multiTool, true);
+  assert.equal(cap.toolchanger, true);
+  assert.equal(cap.chamberHeater, true);
+  assert.equal(cap.light, true);
+  assert.equal(cap.camera, true);
+  assert.equal(cap.macros, true);
+});
+
+test('plain single-extruder printer hides multi-tool, chamber, light, camera', () => {
+  const cap = deriveCapabilities({ ...base, objectList: ['extruder', 'heater_bed', 'fan'], tools: [{ index: 0, extruder: 'extruder' }] });
+  assert.equal(cap.multiTool, false);
+  assert.equal(cap.toolchanger, false);
+  assert.equal(cap.chamberHeater, false);
+  assert.equal(cap.light, false);
+  assert.equal(cap.camera, false);
+  const tiles: DashboardTile[] = ['print', 'light', 'tools', 'bed', 'camera'];
+  assert.deepEqual(visibleTiles(cap, tiles), ['print', 'tools', 'bed']);
+});
+
+test('a configured light counts even when nothing is discovered; disabled webcams do not', () => {
+  const cap = deriveCapabilities({
+    ...base,
+    objectList: ['extruder'],
+    webcams: [{ name: 'c', enabled: false, snapshot_url: '', stream_url: '' }],
+    config: { light: { label: 'L', onGcode: 'A', offGcode: 'B' } },
+  });
+  assert.equal(cap.light, true);
+  assert.equal(cap.camera, false);
+});
+
+test('library: unique ids, sane data, lookups', () => {
+  const ids = PRINTER_MODELS.map((m) => m.id);
+  assert.equal(new Set(ids).size, ids.length);
+  for (const m of PRINTER_MODELS) assert.ok(m.toolheads >= 1 && (!m.toolchanger || m.toolheads > 1), m.id);
+  assert.equal(findModel('wondermaker-zr-ultra-s')?.toolheads, 4);
+  for (const f of FILAMENTS) assert.ok(f.nozzle[0] < f.nozzle[1] && f.bed[0] < f.bed[1], f.material);
+  assert.equal(findFilament('petg')?.material, 'PETG');
+  assert.equal(findFilament('PA12-CF')?.material, 'PA');
+  assert.match(filamentHint(findFilament('ABS')!, false), /enclosure recommended/);
+});

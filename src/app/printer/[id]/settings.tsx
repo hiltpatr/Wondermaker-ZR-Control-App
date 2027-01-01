@@ -4,7 +4,8 @@ import { Text, View } from 'react-native';
 import { discoverLights } from '../../../api/discovery';
 import type { LightConfig, SlotConfig } from '../../../api/types';
 import { PrinterForm } from '../../../components/PrinterForm';
-import { confirm, usePrinter } from '../../../store/PrinterContext';
+import { confirm, useCapabilities, usePrinter } from '../../../store/PrinterContext';
+import { FILAMENTS, filamentHint, findFilament, findModel } from '../../../lib/library';
 import { getApiKey, removePrinter, savePrinter } from '../../../store/printers';
 import { slotLabel, useSlots } from '../../../store/slots';
 import { Btn, Card, Chip, Dim, Field, Row, Screen, Txt, c } from '../../../ui/kit';
@@ -66,25 +67,33 @@ function LightSettings() {
 
 function SlotSettings() {
   const { config, conn, snap } = usePrinter();
-  const { slots, save } = useSlots(conn, config.id, snap.tools.length || 4);
+  const cap = useCapabilities();
+  const { slots, save } = useSlots(conn, config.id, snap.tools.length || cap.toolCount || 1);
+  const enclosed = findModel(config.modelId)?.enclosed;
   const [draft, setDraft] = useState<SlotConfig[]>(slots);
   useEffect(() => setDraft(slots), [slots]);
   const patch = (i: number, p: Partial<SlotConfig>) => setDraft((d) => d.map((s) => (s.index === i ? { ...s, ...p } : s)));
   const COLORS = ['#e53935', '#fb8c00', '#fdd835', '#43a047', '#1e88e5', '#8e24aa', '#ffffff', '#212121'];
 
   return (
-    <Card title="Filament in each toolhead">
+    <Card title={cap.multiTool ? 'Filament in each toolhead' : 'Loaded filament'}>
       <Dim>The printer can't read what's loaded, so record it here. It's saved on the printer, so all your devices see the same labels.</Dim>
       {draft.map((s) => (
         <View key={s.index} style={{ gap: 8, borderTopWidth: 1, borderTopColor: c.border, paddingTop: 10 }}>
           <Row style={{ justifyContent: 'space-between' }}>
-            <Txt style={{ fontWeight: '700' }}>T{s.index}  <Text style={{ color: c.dim, fontWeight: '400' }}>{slotLabel(s, s.index)}</Text></Txt>
+            <Txt style={{ fontWeight: '700' }}>{cap.multiTool ? `T${s.index}` : 'Hotend'}  <Text style={{ color: c.dim, fontWeight: '400' }}>{slotLabel(s, s.index)}</Text></Txt>
             <Chip label={s.loaded ? 'Loaded' : 'Empty'} active={s.loaded} onPress={() => patch(s.index, { loaded: !s.loaded })} />
           </Row>
           <Row style={{ flexWrap: 'nowrap' }}>
             <View style={{ flex: 1 }}><Field label="Name" value={s.name} onChangeText={(name) => patch(s.index, { name })} placeholder="e.g. Prusament Galaxy" autoCapitalize="words" /></View>
             <View style={{ width: 90 }}><Field label="Material" value={s.material} onChangeText={(material) => patch(s.index, { material })} autoCapitalize="characters" /></View>
           </Row>
+          <Row>
+            {FILAMENTS.map((f) => (
+              <Chip key={f.material} label={f.material} active={s.material.trim().toUpperCase() === f.material} onPress={() => patch(s.index, { material: f.material })} />
+            ))}
+          </Row>
+          {findFilament(s.material) ? <Dim>{filamentHint(findFilament(s.material)!, enclosed)}</Dim> : null}
           <Row>
             {COLORS.map((col) => (
               <Chip key={col} label={col === s.color ? '✓' : ' '} color={col} active={col === s.color} onPress={() => patch(s.index, { color: col })} />

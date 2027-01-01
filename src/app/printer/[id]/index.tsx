@@ -1,13 +1,14 @@
 import { router, useIsFocused } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { AppState, Pressable, Text, View } from 'react-native';
+import { visibleTiles, type DashboardTile } from '../../../api/capabilities';
 import { selectTool, setHeater } from '../../../api/commands';
 import { canStartPrint, chamber, heater, printInfo } from '../../../api/selectors';
 import { moveKey, normalizeOrder } from '../../../lib/order';
 import { CameraView } from '../../../components/CameraView';
 import { TempModal } from '../../../components/TempModal';
 import { fmtDuration, fmtTemp } from '../../../lib/format';
-import { confirm, usePrinter, useRun } from '../../../store/PrinterContext';
+import { confirm, useCapabilities, usePrinter, useRun } from '../../../store/PrinterContext';
 import { setDashboardOrder } from '../../../store/printers';
 import { slotLabel, useSlots } from '../../../store/slots';
 import { useLight } from '../../../store/useLight';
@@ -107,6 +108,7 @@ function LightCard() {
 function ToolsCard() {
   const { conn, snap, config } = usePrinter();
   const { run } = useRun();
+  const cap = useCapabilities();
   const { slots } = useSlots(conn, config.id, snap.tools.length);
   const [editing, setEditing] = useState<{ title: string; heater: string; current: number } | null>(null);
 
@@ -115,7 +117,7 @@ function ToolsCard() {
 
   return (
     <>
-      <Card title="Toolheads" right={<Dim>tap = select · hold = set temp</Dim>}>
+      <Card title={cap.multiTool ? 'Toolheads' : 'Nozzle'} right={<Dim>{cap.multiTool ? 'tap = select · hold = set temp' : 'tap = set temp'}</Dim>}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {snap.tools.map((t) => {
             const h = heater(snap, t.extruder);
@@ -125,7 +127,7 @@ function ToolsCard() {
               <Pressable
                 key={t.index}
                 style={{
-                  width: '48%',
+                  width: cap.multiTool ? '48%' : '100%',
                   borderRadius: 12,
                   borderWidth: 2,
                   borderColor: isActive ? c.accent : c.border,
@@ -134,6 +136,7 @@ function ToolsCard() {
                   gap: 4,
                 }}
                 onPress={() => {
+                  if (!cap.multiTool) return setEditing({ title: 'Nozzle temperature', heater: t.extruder, current: h?.target ?? 0 });
                   if (isActive) return;
                   const go = () => run(`Select T${t.index}`, () => conn!.gcode(selectTool(t.index)));
                   if (printing) confirm('Printing', 'Changing tool mid-print will disturb the print.', 'Change anyway', go, true);
@@ -144,9 +147,9 @@ function ToolsCard() {
                 <Row style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}>
                   <Row style={{ gap: 6, flexWrap: 'nowrap' }}>
                     <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: slot?.loaded === false ? 'transparent' : slot?.color ?? c.dim, borderWidth: 1, borderColor: c.dim }} />
-                    <Text style={{ color: c.text, fontWeight: '700', fontSize: 16 }}>T{t.index}</Text>
+                    <Text style={{ color: c.text, fontWeight: '700', fontSize: 16 }}>{cap.multiTool ? `T${t.index}` : 'Hotend'}</Text>
                   </Row>
-                  {isActive ? <Pill label="ACTIVE" tone="accent" /> : null}
+                  {isActive && cap.multiTool ? <Pill label="ACTIVE" tone="accent" /> : null}
                 </Row>
                 <Text style={{ color: c.dim, fontSize: 12 }} numberOfLines={1}>
                   {slot?.loaded === false ? 'Empty' : slotLabel(slot, t.index)}
@@ -208,7 +211,7 @@ function BedCard() {
   );
 }
 
-const DASHBOARD_TILES = ['print', 'light', 'tools', 'bed', 'camera'];
+const DASHBOARD_TILES: DashboardTile[] = ['print', 'light', 'tools', 'bed', 'camera'];
 const TILE_LABELS: Record<string, string> = {
   print: 'Print status',
   light: 'Chamber light',
@@ -224,7 +227,7 @@ const TILE_VIEWS: Record<string, () => React.JSX.Element | null> = {
   camera: Webcam,
 };
 
-const CAMERA_FIRST = ['camera', 'tools', 'print', 'light', 'bed'];
+const CAMERA_FIRST: DashboardTile[] = ['camera', 'tools', 'print', 'light', 'bed'];
 
 function ArrangePanel({ order, onMove, onPreset, onReset, onDone }: { order: string[]; onMove: (key: string, delta: number) => void; onPreset: (order: string[]) => void; onReset: () => void; onDone: () => void }) {
   return (
@@ -251,7 +254,12 @@ export default function Dashboard() {
   const { run, busy } = useRun();
   const down = snap.phase !== 'connected';
   const [arranging, setArranging] = useState(false);
-  const order = normalizeOrder(config.dashboardOrder, DASHBOARD_TILES);
+  const cap = useCapabilities();
+  const order = normalizeOrder(config.dashboardOrder, DASHBOARD_TILES) as DashboardTile[];
+  // Tiles the printer can't use are hidden, but keep their place in the saved order.
+  const shown = visibleTiles(cap, order);
+  const hidden = order.filter((t) => !shown.includes(t));
+  const reorder = (key: string, delta: number) => void setDashboardOrder(config.id, [...moveKey(shown, key, delta), ...hidden]);
   const ready = snap.klippyState === 'ready';
 
   return (
@@ -273,15 +281,15 @@ export default function Dashboard() {
       ) : null}
       {arranging ? (
         <ArrangePanel
-          order={order}
-          onMove={(key, delta) => void setDashboardOrder(config.id, moveKey(order, key, delta))}
+          order={shown}
+          onMove={reorder}
           onPreset={(o) => void setDashboardOrder(config.id, o)}
           onReset={() => void setDashboardOrder(config.id, DASHBOARD_TILES)}
           onDone={() => setArranging(false)}
         />
       ) : ready ? (
         <>
-          {order.map((key) => {
+          {shown.map((key) => {
             const Tile = TILE_VIEWS[key];
             return <Tile key={key} />;
           })}

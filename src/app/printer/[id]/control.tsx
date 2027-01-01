@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { flowFactor, home, jog, partFan, speedFactor, type Axis } from '../../../api/commands';
 import { listMacros } from '../../../api/discovery';
-import { confirm, usePrinter, useRun } from '../../../store/PrinterContext';
+import { confirm, useCapabilities, usePrinter, useRun } from '../../../store/PrinterContext';
 import { useLight } from '../../../store/useLight';
 import { Btn, Card, Chip, Dim, Field, Row, Screen, Txt, c } from '../../../ui/kit';
 
@@ -10,6 +10,8 @@ const STEPS = [0.1, 1, 10, 50];
 
 function LightControl() {
   const { light, on, busy, ready, stateKnown, toggle, set } = useLight();
+  const cap = useCapabilities();
+  if (!light && !cap.light) return null;
   if (!light) {
     return (
       <Card title="Chamber light">
@@ -82,6 +84,7 @@ function Motion() {
 function Tuning() {
   const { conn, snap } = usePrinter();
   const { run } = useRun();
+  const cap = useCapabilities();
   const speed = Math.round((snap.status['gcode_move']?.speed_factor ?? 1) * 100);
   const flow = Math.round((snap.status['gcode_move']?.extrude_factor ?? 1) * 100);
   const fan = Math.round((snap.status['fan']?.speed ?? 0) * 100);
@@ -97,12 +100,16 @@ function Tuning() {
     <Card title="Speed, flow & fan">
       {stepper('Speed', speed, speedFactor)}
       {stepper('Flow', flow, flowFactor)}
-      <Dim>Part fan: {fan}%</Dim>
-      <Row>
-        {[0, 25, 50, 75, 100].map((p) => (
-          <Chip key={p} label={p === 0 ? 'Off' : `${p}%`} active={Math.abs(fan - p) < 4} onPress={() => run('Fan', () => conn!.gcode(partFan(p)))} />
-        ))}
-      </Row>
+      {cap.partFan ? (
+        <>
+          <Dim>Part fan: {fan}%</Dim>
+          <Row>
+            {[0, 25, 50, 75, 100].map((p) => (
+              <Chip key={p} label={p === 0 ? 'Off' : `${p}%`} active={Math.abs(fan - p) < 4} onPress={() => run('Fan', () => conn!.gcode(partFan(p)))} />
+            ))}
+          </Row>
+        </>
+      ) : null}
     </Card>
   );
 }

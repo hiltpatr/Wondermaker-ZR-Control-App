@@ -3,6 +3,7 @@ import { Alert, Text, View } from 'react-native';
 import { endpointUrl, MoonrakerClient } from '../api/moonraker';
 import type { ConnectionMode, Endpoint, PrinterConfig } from '../api/types';
 import { errorMessage } from '../lib/format';
+import { findModel, modelLabel, PRINTER_MODELS } from '../lib/library';
 import { newId } from '../store/printers';
 import { Btn, Card, Chip, Dim, Field, Row, ToggleRow } from '../ui/kit';
 
@@ -48,6 +49,7 @@ export function PrinterForm({
   const [name, setName] = useState(initial?.name ?? '');
   const [local, setLocal] = useState<Endpoint>(initial?.local ?? blank);
   const [remote, setRemote] = useState<Endpoint>(initial?.remote ?? blank);
+  const [modelId, setModelId] = useState<string | undefined>(initial?.modelId);
   const [mode, setMode] = useState<ConnectionMode>(initial?.mode ?? 'auto');
   const [apiKey, setApiKey] = useState(initialKey ?? '');
   const [testing, setTesting] = useState(false);
@@ -60,6 +62,7 @@ export function PrinterForm({
     local: { ...local, port: local.port || (local.https ? 443 : 80) },
     remote: remote.host ? { ...remote, port: remote.port || (remote.https ? 443 : 80) } : undefined,
     mode: remote.host ? mode : 'local',
+    modelId,
   });
 
   const test = async () => {
@@ -92,6 +95,24 @@ export function PrinterForm({
     <View style={{ gap: 12 }}>
       <Card title="Printer">
         <Field label="Name" value={name} onChangeText={setName} autoCapitalize="words" placeholder="ZR Ultra S" />
+        <Text style={{ color: '#8b949e', fontSize: 12, fontWeight: '600' }}>Model (optional)</Text>
+        <Row>
+          {PRINTER_MODELS.map((m) => (
+            <Chip
+              key={m.id}
+              label={modelLabel(m)}
+              active={modelId === m.id}
+              onPress={() => {
+                const next = modelId === m.id ? undefined : m.id;
+                setModelId(next);
+                if (next && !name.trim()) setName(modelLabel(m));
+              }}
+            />
+          ))}
+        </Row>
+        <Dim>
+          {findModel(modelId)?.note ?? 'Only used for defaults before the printer connects. The app adapts to what the printer actually reports.'}
+        </Dim>
       </Card>
       <Card title="Home network (LAN)">
         <EndpointFields title="LAN" value={local} onChange={setLocal} hostHint="192.168.1.50 or zr-ultra.local" />
