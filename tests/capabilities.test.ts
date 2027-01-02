@@ -197,3 +197,31 @@ test('nativeBackupScript writes only the _backup variables', () => {
   assert.match(script, /box_modify_t0_backup VALUE=2/);
   assert.match(script, /box_modify_t2_backup VALUE=2/); // unmapped tools keep their own number
 });
+
+import { detectEvent, type WatchState } from '../src/api/printEvents';
+
+const ws = (print: WatchState['print'], klippy: WatchState['klippy'] = 'ready'): WatchState => ({ print, klippy });
+const ctx = { name: 'ZR', filename: 'gcodes/benchy.gcode', message: '' };
+
+test('print events: complete, pause, error and cancel are detected, everything else is quiet', () => {
+  assert.equal(detectEvent(ws('printing'), ws('complete'), ctx)?.kind, 'complete');
+  assert.equal(detectEvent(ws('printing'), ws('complete'), ctx)?.body, 'benchy.gcode');
+  assert.equal(detectEvent(ws('printing'), ws('paused'), { ...ctx, message: 'Filament runout' })?.body, 'Filament runout');
+  assert.equal(detectEvent(ws('printing'), ws('error'), { ...ctx, message: 'Heater failed' })?.kind, 'error');
+  assert.equal(detectEvent(ws('paused'), ws('cancelled'), ctx)?.kind, 'cancelled');
+  assert.equal(detectEvent(ws('printing'), ws('cancelled'), ctx)?.kind, 'cancelled');
+  // No notification for: first status after connecting, resuming, idle transitions, repeats.
+  assert.equal(detectEvent(undefined, ws('complete'), ctx), null);
+  assert.equal(detectEvent(ws('paused'), ws('printing'), ctx), null);
+  assert.equal(detectEvent(ws('standby'), ws('complete'), ctx), null);
+  assert.equal(detectEvent(ws('complete'), ws('standby'), ctx), null);
+  assert.equal(detectEvent(ws('printing'), ws('printing'), ctx), null);
+});
+
+test('print events: Klipper shutdown during a print is reported once', () => {
+  const ev = detectEvent(ws('printing'), ws('printing', 'shutdown'), { ...ctx, klippyMessage: 'MCU shutdown' });
+  assert.equal(ev?.kind, 'error');
+  assert.equal(ev?.body, 'MCU shutdown');
+  assert.equal(detectEvent(ws('printing', 'shutdown'), ws('printing', 'shutdown'), ctx), null);
+  assert.equal(detectEvent(ws('standby'), ws('standby', 'shutdown'), ctx), null);
+});

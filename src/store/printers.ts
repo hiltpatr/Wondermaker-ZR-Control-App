@@ -5,6 +5,7 @@ import { AppState } from 'react-native';
 import { PrinterConnection } from '../api/connection';
 import type { ConnectionSnapshot, PrinterConfig } from '../api/types';
 import { moveItem } from '../lib/order';
+import { attachNotifier, detachNotifier, keepAliveActive, setServiceStoppedHandler } from './notifier';
 
 const KEY = 'printers.v1';
 const keyName = (id: string) => `apikey.${id}`;
@@ -92,6 +93,7 @@ export async function setDashboardOrder(id: string, dashboardOrder: string[]) {
 
 export async function removePrinter(id: string) {
   connections.get(id)?.stop();
+  detachNotifier(id);
   connections.delete(id);
   wanted.delete(id);
   setState({ printers: state.printers.filter((p) => p.id !== id) });
@@ -107,7 +109,10 @@ export async function ensureConnection(id: string): Promise<PrinterConnection | 
   if (!cfg) return undefined;
   const conn = new PrinterConnection(cfg, await getApiKey(id));
   // Another caller may have created it while we awaited the key.
-  return connections.get(id) ?? (connections.set(id, conn), conn);
+  if (connections.has(id)) return connections.get(id);
+  connections.set(id, conn);
+  attachNotifier(id, conn);
+  return conn;
 }
 
 export async function startConnection(id: string) {
@@ -117,14 +122,16 @@ export async function startConnection(id: string) {
   return c;
 }
 
-// Keep sockets only while the app is in the foreground.
+// Keep sockets only while the app is in the foreground, unless the keep-alive service is watching a print.
 AppState.addEventListener('change', (s) => {
   connections.forEach((c, id) => {
     if (s === 'active') {
       if (wanted.has(id)) c.start();
-    } else c.stop();
+    } else if (!keepAliveActive()) c.stop();
   });
 });
+
+setServiceStoppedHandler(() => connections.forEach((c) => c.stop()));
 
 const EMPTY: ConnectionSnapshot = {
   phase: 'idle',

@@ -13,7 +13,9 @@
       "bundleIdentifier": "com.example.zrcontrol",
       "infoPlist": {
         "NSLocalNetworkUsageDescription": "ZR Control connects to your 3D printers on your local network.",
-        "NSAppTransportSecurity": { "NSAllowsArbitraryLoads": true }
+        "NSAppTransportSecurity": {
+          "NSAllowsArbitraryLoads": true
+        }
       }
     },
     "android": {
@@ -29,8 +31,35 @@
     "plugins": [
       "expo-router",
       "expo-secure-store",
-      ["expo-build-properties", { "android": { "usesCleartextTraffic": true } }],
-      "./plugins/withWindowsCmakePathMax"
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
+      ],
+      "./plugins/withWindowsCmakePathMax",
+      [
+        "react-native-notify-kit",
+        {
+          "android": {
+            "icons": [
+              {
+                "name": "ic_stat_zr",
+                "path": "./assets/android-icon-monochrome.png",
+                "type": "small"
+              }
+            ],
+            "foregroundService": {
+              "types": [
+                "specialUse"
+              ],
+              "specialUseSubtype": "Watches a 3D printer on the local network and alerts when a print finishes or fails"
+            }
+          }
+        }
+      ]
     ]
   }
 }

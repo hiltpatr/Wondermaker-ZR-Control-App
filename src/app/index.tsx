@@ -104,7 +104,10 @@ export default function Home() {
           {!editing ? <Btn label="+ Add another printer" onPress={() => router.push('/add-printer')} /> : null}
         </>
       )}
-      <View style={{ alignItems: 'center', marginTop: 8 }}>
+ <View style={{ alignItems: 'center', marginTop: 8, gap: 10 }}>
+        <Link href="/notifications" style={{ color: c.accent }}>
+          <Text>Notifications</Text>
+        </Link>
         <Link href="/remote-access" style={{ color: c.accent }}>
           <Text>How do I connect when I'm away from home?</Text>
         </Link>

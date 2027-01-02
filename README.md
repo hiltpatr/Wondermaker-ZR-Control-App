@@ -95,6 +95,16 @@ The ZR Ultra S light is switched by the touchscreen software, so it needs a one-
 
 Tap the pencil button on a toolhead tile to set its material, colour, name, loaded state and nozzle temperature. This is saved on the printer (Moonraker database), so all your phones agree. The touchscreen keeps its own copy in `tmt1.ini` and does not re-read it while running, so it cannot pick up changes made in the app. The toolhead tile has a **Sync** button, and Settings an **Import colours & materials from printer screen** button, that copy the touchscreen's values into the app (one way, read only; on other printers Sync re-reads the shared copy saved on the printer). The colour and material tables were read from system image 1.1.21; colours 16 to 20 are special finishes with unconfirmed names.
 
+## Notifications
+
+Open **Notifications** at the bottom of the home screen.
+
+- **Print alerts:** the app notifies you when a print completes, pauses (including pauses caused by an error), fails or is cancelled. Each type can be switched off. Alerts are sent only while the app is not on screen, and only for printers the app is connected to. Android asks for notification permission the first time you turn alerts on.
+- **Keep watching while I use other apps:** turns on an Android foreground service. While a print is running it shows a small ongoing notification and keeps the connection to the printer alive with the phone locked. It stops by itself when the print ends. Android only lets it start while the app is on screen, so open the app once after the print starts. A print started from the printer's touchscreen while the app is closed is not watched.
+- If alerts stop arriving, set the app's battery usage to **Unrestricted** in the phone's settings. Some phone makers stop background apps aggressively.
+
+Notifications use `react-native-notify-kit` (it needs the compiled APK, not Expo Go). The foreground service is declared with the `specialUse` type in `app.json`.
+
 ## Adding your printer
 
 1. Add printer → enter the IP you use to open Fluidd, port **80** (Fluidd's nginx also serves the Moonraker API; use 7125 to talk to Moonraker directly).
