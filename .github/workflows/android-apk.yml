@@ -1,10 +1,9 @@
 name: Build Android APK
 
-# Builds an installable APK in GitHub's cloud and attaches it to a GitHub Release,
-# so you can download it straight onto your phone.
+# Builds an installable APK in GitHub's cloud and attaches it to a GitHub Release.
 #
-#   Run it by hand:  GitHub > Actions > "Build Android APK" > Run workflow
-#   Or tag a version: git tag v1.0.0 && git push origin v1.0.0
+#   Public release:  git tag v0.1.0 && git push origin v0.1.0     (must be signed, see docs/RELEASING.md)
+#   Test build:      GitHub > Actions > "Build Android APK" > Run workflow
 on:
   workflow_dispatch:
     inputs:
@@ -26,6 +25,8 @@ jobs:
   apk:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    env:
+      IS_TAG: ${{ startsWith(github.ref, 'refs/tags/') }}
     steps:
       - uses: actions/checkout@v4
 
@@ -47,6 +48,30 @@ jobs:
           npm run typecheck
           npm test
 
+      - name: Set version
+        id: ver
+        run: |
+          if [ "$IS_TAG" = "true" ]; then VER="${GITHUB_REF_NAME#v}"; else VER="$(jq -r .expo.version app.json)"; fi
+          jq --argjson code "${{ github.run_number }}" --arg ver "$VER" '.expo.android.versionCode = $code | .expo.version = $ver' app.json > app.tmp
+          mv app.tmp app.json
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+
+      - name: Prepare signing key
+        id: sign
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "ZR_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          elif [ "$IS_TAG" = "true" ]; then
+            echo "::error::Release tags must be signed. Add the ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD repository secrets (see docs/RELEASING.md)."
+            exit 1
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Generate the native Android project
         run: npx expo prebuild --platform android --no-install
         env:
@@ -55,32 +80,59 @@ jobs:
 
       - name: Build release APK
         working-directory: android
+        env:
+          ZR_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ZR_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ZR_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
           if [ "${{ inputs.all_abis }}" = "true" ]; then ABIS="armeabi-v7a,arm64-v8a,x86,x86_64"; else ABIS="arm64-v8a"; fi
           ./gradlew assembleRelease -PreactNativeArchitectures="$ABIS" --no-daemon
 
-      - name: Name the APK
+      - name: Name, checksum and verify the APK
         id: apk
         run: |
-          NAME="zr-control-build${{ github.run_number }}.apk"
+          if [ "$IS_TAG" = "true" ]; then NAME="zr-control-${GITHUB_REF_NAME}.apk"; else NAME="zr-control-build${{ github.run_number }}.apk"; fi
           cp android/app/build/outputs/apk/release/app-release.apk "$NAME"
+          sha256sum "$NAME" > "$NAME.sha256"
+          APKSIGNER="$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)"
+          "$APKSIGNER" verify --print-certs "$NAME" | tee signer.txt
+          CERT="$(grep -m1 'certificate SHA-256 digest' signer.txt | awk '{print $NF}')"
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "cert=$CERT" >> "$GITHUB_OUTPUT"
           ls -lh "$NAME"
+
+      - name: Write release notes
+        run: |
+          {
+            echo "Unofficial community app for Klipper printers, built for the WonderMaker ZR Ultra S. Not affiliated with WonderMaker. Test on a printer you can watch."
+            echo
+            echo "**Install (Android):** download the .apk below, open it, and allow *Install unknown apps* for your browser if asked. If you installed a different build before and Android refuses the update, uninstall the old one first."
+            echo
+            if [ "${{ steps.sign.outputs.signed }}" = "true" ]; then
+              echo "Signed with the project release key. Signing certificate SHA-256: \`${{ steps.apk.outputs.cert }}\`. The checksum of the APK is in the .sha256 file."
+            else
+              echo "**Debug-signed test build.** Not signed with the release key, so it cannot update a release build (uninstall first)."
+            fi
+            echo
+            echo "Problems or feedback: please open an issue from the repository's Issues tab (include the app version, your printer and what you did)."
+          } > release-notes.md
 
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.apk.outputs.name }}
-          path: ${{ steps.apk.outputs.name }}
+          path: |
+            ${{ steps.apk.outputs.name }}
+            ${{ steps.apk.outputs.name }}.sha256
 
       - name: Publish to a GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('apk-build-{0}', github.run_number) }}
-          name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('Test build {0}', github.run_number) }}
-          prerelease: ${{ !startsWith(github.ref, 'refs/tags/') }}
-          generate_release_notes: false
-          body: |
-            Android APK for testing. On your phone: download the .apk below, open it, and allow "Install unknown apps" for your browser if asked.
-            Debug-signed build for personal testing; not for the Play Store.
-          files: ${{ steps.apk.outputs.name }}
+          tag_name: ${{ env.IS_TAG == 'true' && github.ref_name || format('apk-build-{0}', github.run_number) }}
+          name: ${{ env.IS_TAG == 'true' && format('ZR Control {0}', github.ref_name) || format('Test build {0}', github.run_number) }}
+          prerelease: ${{ env.IS_TAG != 'true' || contains(github.ref_name, '-') }}
+          generate_release_notes: ${{ env.IS_TAG == 'true' }}
+          body_path: release-notes.md
+          files: |
+            ${{ steps.apk.outputs.name }}
+            ${{ steps.apk.outputs.name }}.sha256

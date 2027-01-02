@@ -3,11 +3,21 @@
 A native iOS/Android app (Expo SDK 58 + React Native + Expo Router) for the **WonderMaker ZR Ultra S**
 and any other Klipper printer running **Moonraker/Fluidd**. It talks to the same Moonraker API that Fluidd uses.
 
-> Unofficial, community project. Not affiliated with WonderMaker, SainSmart, Fluidd or Klipper. It has not yet been tested on real hardware, so try it on a printer you can watch.
+> Unofficial community project. Not affiliated with or endorsed by WonderMaker, SainSmart, Fluidd or Klipper; product names belong to their owners. It is in **public testing**: it has been tried on one ZR Ultra S, so use it on a printer you can watch.
 
-## Install on your Android phone
+## Download
 
-The app is built and installed as a normal APK (it does not depend on Expo Go).
+Get the latest APK from the [**Releases**](../../releases) page (Android, about 2 minutes):
+
+1. Open **Releases** on your phone and download the newest `.apk` (the `.sha256` file is its checksum).
+2. Open the file and allow *Install unknown apps* for your browser if Android asks.
+3. Add your printer: its home-network IP (the one you use for Fluidd) and port 80.
+
+Step-by-step testing notes are in [docs/TESTING.md](docs/TESTING.md). Found a problem or have it working on another printer? Please [open an issue](../../issues/new/choose). Questions and ideas go in Discussions. See [CONTRIBUTING.md](CONTRIBUTING.md) to help, and [SECURITY.md](SECURITY.md) for privacy and safety notes. The app has no analytics and talks only to the printers you add.
+
+## Build it from source
+
+The app is a normal native Android app (it does not depend on Expo Go). To just install it, use the Download section above.
 
 **Build it yourself (recommended).** You need Node, JDK 17 and the Android SDK (Android Studio installs the last two).
 ```bash

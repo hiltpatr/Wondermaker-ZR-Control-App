@@ -3,14 +3,14 @@
     "name": "ZR Control",
     "slug": "zr-control",
     "scheme": "zrcontrol",
-    "version": "1.0.0",
+    "version": "0.1.0",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "backgroundColor": "#0d1117",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.example.zrcontrol",
+      "bundleIdentifier": "io.github.hiltpatr.zrcontrol",
       "infoPlist": {
         "NSLocalNetworkUsageDescription": "ZR Control connects to your 3D printers on your local network.",
         "NSAppTransportSecurity": {
@@ -19,14 +19,15 @@
       }
     },
     "android": {
-      "package": "com.example.zrcontrol",
+      "package": "io.github.hiltpatr.zrcontrol",
       "adaptiveIcon": {
         "backgroundColor": "#0d1117",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "versionCode": 1
     },
     "plugins": [
       "expo-router",
@@ -59,7 +60,8 @@
             }
           }
         }
-      ]
+      ],
+      "./plugins/withReleaseSigning"
     ]
   }
 }

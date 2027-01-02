@@ -1,0 +1,26 @@
+name: Printer compatibility report
+description: Tell us how the app works with your printer
+labels: [compatibility]
+body:
+  - type: input
+    id: printer
+    attributes:
+      label: Printer model and firmware
+    validations:
+      required: true
+  - type: checkboxes
+    id: works
+    attributes:
+      label: What works for you?
+      options:
+        - label: Connecting and live temperatures
+        - label: Camera
+        - label: Starting, pausing and cancelling a print
+        - label: Chamber light
+        - label: Toolhead or colour mapping
+        - label: Notifications
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything that does not work, or had to be changed
+      description: For example macro names, object names or settings your printer needed.
