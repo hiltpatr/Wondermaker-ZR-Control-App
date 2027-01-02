@@ -188,3 +188,12 @@ test('fileTools never throws on oddly typed Moonraker metadata', () => {
   assert.deepEqual(fileTools({ referenced_tools: '0,2' } as any, null).map((t) => t.index), [0, 2]);
   assert.deepEqual(fileTools({ filament_type: ['PLA', 'PETG'], referenced_tools: [0, 1] } as any, null).map((t) => t.type), ['PLA', 'PETG']);
 });
+
+import { nativeBackupScript } from '../src/api/nativeToolMap';
+test('nativeBackupScript writes only the _backup variables', () => {
+  const script = nativeBackupScript({ 0: 2, 1: 0 }, [0, 1, 2, 3]);
+  assert.equal(script.split('\n').length, 4);
+  assert.ok(script.split('\n').every((l) => /^SAVE_VARIABLE VARIABLE=box_modify_t\d_backup VALUE=\d+$/.test(l)));
+  assert.match(script, /box_modify_t0_backup VALUE=2/);
+  assert.match(script, /box_modify_t2_backup VALUE=2/); // unmapped tools keep their own number
+});

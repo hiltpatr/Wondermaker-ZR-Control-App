@@ -47,3 +47,18 @@ export function nativeToolMapScript(map: ToolMap, keys: number[]): string {
   }
   return lines.join('\n');
 }
+
+/**
+ * G-code that writes only the `_backup` copy. The ZR Ultra S PAUSE macro sets the live table to the identity
+ * mapping and RESUME heats the tools with that identity table, then copies the backup values into the live table.
+ * So while a print is paused only the backup may be changed; writing the live table then makes RESUME heat the wrong heaters.
+ */
+export function nativeBackupScript(map: ToolMap, keys: number[]): string {
+  const lines: string[] = [];
+  for (const k of keys) {
+    const target = map[k] ?? k;
+    if (!Number.isInteger(target) || target < 0 || target > 99) throw new Error(`Invalid toolhead ${target}`);
+    lines.push(`SAVE_VARIABLE VARIABLE=box_modify_t${k}_backup VALUE=${target}`);
+  }
+  return lines.join('\n');
+}

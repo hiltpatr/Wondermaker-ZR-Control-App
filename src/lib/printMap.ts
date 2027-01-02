@@ -1,12 +1,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { ToolMap } from '../api/gcodeRemap';
 import type { MoonrakerClient } from '../api/moonraker';
-import { nativeToolMapScript } from '../api/nativeToolMap';
+import { nativeBackupScript } from '../api/nativeToolMap';
 
 /**
  * The toolhead mapping the app applied when it started a print. The printer resets its own table when a
- * print pauses and restores it from backup values on resume; if that restore doesn't bring our mapping
- * back, the app writes it again right after the resume macro has finished.
+ * print pauses and restores it from backup values on resume; the app makes sure those backup values hold our mapping.
  */
 export interface PrintMapEntry {
   file: string;
@@ -58,16 +57,17 @@ export async function clearPrintMap(id: string) {
 }
 
 /**
- * Resume a paused print. The printer's own RESUME macro restores its table and reheats the tool using that
- * table, so it is left to run untouched (writing our mapping first made it heat the wrong tool). Once it has
- * finished, our mapping is written again so later tool changes use it.
+ * Resume a paused print. On the ZR Ultra S, PAUSE sets the live table to identity and RESUME heats the tools with
+ * that identity table, then copies the `_backup` values into the live table. So before resuming only the backup is
+ * written (with the mapping we set at start); the printer's own RESUME then restores it at the right moment.
  */
 export async function resumePrint(client: MoonrakerClient, id: string, filename: string): Promise<{ reapplied: boolean }> {
   const e = await recallPrintMap(id);
-  await client.printResume();
+  let reapplied = false;
   if (e && e.file === filename && e.keys.length) {
-    await client.gcode(nativeToolMapScript(e.map, e.keys), 30000);
-    return { reapplied: true };
+    await client.gcode(nativeBackupScript(e.map, e.keys), 30000);
+    reapplied = true;
   }
-  return { reapplied: false };
+  await client.printResume();
+  return { reapplied };
 }
