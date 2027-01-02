@@ -4,6 +4,7 @@ import { AppState, Pressable, Text, View } from 'react-native';
 import { visibleTiles, type DashboardTile } from '../../../api/capabilities';
 import { selectTool, setHeater } from '../../../api/commands';
 import { canStartPrint, chamber, heater, printInfo } from '../../../api/selectors';
+import { clearPrintMap, resumePrint } from '../../../lib/printMap';
 import { moveKey, normalizeOrder } from '../../../lib/order';
 import { CameraView } from '../../../components/CameraView';
 import { TempModal } from '../../../components/TempModal';
@@ -53,10 +54,14 @@ function Webcam() {
 }
 
 function PrintCard() {
-  const { conn, snap } = usePrinter();
+  const { conn, snap, config } = usePrinter();
   const { run, busy } = useRun();
   const info = printInfo(snap);
   const active = info.state === 'printing' || info.state === 'paused';
+  useEffect(() => {
+    // The remembered mapping belongs to one print; forget it once the print is over.
+    if (!active && snap.klippyState === 'ready') void clearPrintMap(config.id);
+  }, [active, snap.klippyState, config.id]);
   return (
     <Card title="Print" right={<Pill label={info.state.toUpperCase()} tone={info.state === 'printing' ? 'accent' : info.state === 'error' ? 'bad' : info.state === 'paused' ? 'warn' : 'dim'} />}>
       {active ? (
@@ -73,7 +78,7 @@ function PrintCard() {
             {info.state === 'printing' ? (
               <Btn label="Pause" busy={busy === 'Pause'} style={{ flex: 1 }} onPress={() => run('Pause', () => conn!.client!.printPause())} />
             ) : (
-              <Btn label="Resume" kind="primary" busy={busy === 'Resume'} style={{ flex: 1 }} onPress={() => run('Resume', () => conn!.client!.printResume())} />
+              <Btn label="Resume" kind="primary" busy={busy === 'Resume'} style={{ flex: 1 }} onPress={() => run('Resume', () => resumePrint(conn!.client!, config.id, info.filename ?? ''))} />
             )}
             <Btn
               label="Cancel"

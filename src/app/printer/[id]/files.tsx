@@ -10,6 +10,7 @@ import { SafeBoundary } from '../../../components/SafeBoundary';
 import { Sheet } from '../../../components/TempModal';
 import { errorMessage, fmtBytes, fmtDate, fmtDuration } from '../../../lib/format';
 import { autoMatch, fileTools, parseGcodeTail, type FileTool, type TailInfo, sameFamily } from '../../../lib/gcodeInfo';
+import { rememberPrintMap } from '../../../lib/printMap';
 import { REMAP_DIR, startPrint, uploadPicked } from '../../../lib/startPrint';
 import { confirm, useCapabilities, usePrinter, useRun } from '../../../store/PrinterContext';
 import { slotLabel, useSlots } from '../../../store/slots';
@@ -123,6 +124,7 @@ function StartSheetBody({ file, onClose }: { file: string | null; onClose: () =>
     try {
       const r = await startPrint(conn.client, file, map, setStep, nativeKeys);
       onClose();
+      if (r.nativeMapped) void rememberPrintMap(config.id, { file, map, keys: nativeKeys });
       if (r.nativeMapped) {
         Alert.alert('Print started', 'The printer\'s own toolhead mapping was set for this print (the same table the touchscreen uses). It resets when the print ends or is cancelled.');
       } else if (r.remapped) {

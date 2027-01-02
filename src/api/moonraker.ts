@@ -47,6 +47,9 @@ export interface RequestOptions {
 }
 
 /** Thin typed wrapper over Moonraker's HTTP API (the same API Fluidd uses). */
+/** Pause, resume and cancel run macros (park, reheat, change tool) that can take a minute or more before Moonraker answers. */
+const LONG_PRINT_CMD_MS = 180000;
+
 export class MoonrakerClient {
   constructor(
     public readonly baseUrl: string,
@@ -82,7 +85,8 @@ export class MoonrakerClient {
     try {
       res = await fetch(url, { method, headers, body, signal: ctrl.signal });
     } catch (e: any) {
-      if (e?.name === 'AbortError') throw new MoonrakerError('Request timed out');
+      // React Native's fetch reports an abort as "Fetch request has been canceled" without the AbortError name.
+      if (e?.name === 'AbortError' || ctrl.signal.aborted || /cancell?ed|aborted/i.test(String(e?.message))) throw new MoonrakerError('Request timed out');
       throw new MoonrakerError(e?.message ?? 'Network request failed');
     } finally {
       clearTimeout(timer);
@@ -130,13 +134,13 @@ export class MoonrakerClient {
     return this.request('POST', '/printer/print/start', { query: { filename } });
   }
   printPause() {
-    return this.request('POST', '/printer/print/pause');
+    return this.request('POST', '/printer/print/pause', { timeoutMs: LONG_PRINT_CMD_MS });
   }
   printResume() {
-    return this.request('POST', '/printer/print/resume');
+    return this.request('POST', '/printer/print/resume', { timeoutMs: LONG_PRINT_CMD_MS });
   }
   printCancel() {
-    return this.request('POST', '/printer/print/cancel');
+    return this.request('POST', '/printer/print/cancel', { timeoutMs: LONG_PRINT_CMD_MS });
   }
   emergencyStop() {
     return this.request('POST', '/printer/emergency_stop');
