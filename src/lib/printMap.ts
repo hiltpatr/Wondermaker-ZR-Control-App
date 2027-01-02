@@ -6,7 +6,7 @@ import { nativeToolMapScript } from '../api/nativeToolMap';
 /**
  * The toolhead mapping the app applied when it started a print. The printer resets its own table when a
  * print pauses and restores it from backup values on resume; if that restore doesn't bring our mapping
- * back, the app writes it again just before resuming.
+ * back, the app writes it again right after the resume macro has finished.
  */
 export interface PrintMapEntry {
   file: string;
@@ -57,14 +57,17 @@ export async function clearPrintMap(id: string) {
   }
 }
 
-/** Resume a paused print, first re-applying the mapping we set at start (only for the same file). */
+/**
+ * Resume a paused print. The printer's own RESUME macro restores its table and reheats the tool using that
+ * table, so it is left to run untouched (writing our mapping first made it heat the wrong tool). Once it has
+ * finished, our mapping is written again so later tool changes use it.
+ */
 export async function resumePrint(client: MoonrakerClient, id: string, filename: string): Promise<{ reapplied: boolean }> {
   const e = await recallPrintMap(id);
-  let reapplied = false;
+  await client.printResume();
   if (e && e.file === filename && e.keys.length) {
     await client.gcode(nativeToolMapScript(e.map, e.keys), 30000);
-    reapplied = true;
+    return { reapplied: true };
   }
-  await client.printResume();
-  return { reapplied };
+  return { reapplied: false };
 }
