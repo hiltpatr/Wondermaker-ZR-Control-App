@@ -103,6 +103,8 @@ Open **Notifications** at the bottom of the home screen.
 - **Keep watching while I use other apps:** turns on an Android foreground service. While a print is running it shows a small ongoing notification and keeps the connection to the printer alive with the phone locked. It stops by itself when the print ends. Android only lets it start while the app is on screen, so open the app once after the print starts. A print started from the printer's touchscreen while the app is closed is not watched.
 - If alerts stop arriving, set the app's battery usage to **Unrestricted** in the phone's settings. Some phone makers stop background apps aggressively.
 
+For alerts that work with the app closed, see the optional [printer-side notifications guide](docs/printer-side-notifications.md) (untested on the ZR Ultra S).
+
 Notifications use `react-native-notify-kit` (it needs the compiled APK, not Expo Go). The foreground service is declared with the `specialUse` type in `app.json`.
 
 ## Adding your printer
